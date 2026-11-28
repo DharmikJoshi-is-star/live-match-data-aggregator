@@ -1,0 +1,25 @@
+package com.lmda.app.common.dto;
+
+import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
+@Data
+@AllArgsConstructor
+public class PushDataDto implements Cloneable {
+  private String provider;
+  private String deliveryId;
+  private Instant occurredAt;
+  private String providerMatchId;
+  private MatchSnapshotDto snapshot;
+  private MatchCommentaryDto commentary;
+
+  @Override
+  public PushDataDto clone() {
+    try {
+      return (PushDataDto) super.clone();
+    } catch (CloneNotSupportedException e) {
+      throw new AssertionError(e);
+    }
+  }
+}
