@@ -1,6 +1,25 @@
 package com.lmda.app.common.dto;
 
 import java.util.List;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
 
-public record PollDataDto(
-        String provider, String providerMatchId, MatchSnapshotDto snapshot, List<MatchCommentaryDto> items) {}
+@Data
+@Builder
+public class PollDataDto implements Cloneable {
+  private String provider;
+  private String providerMatchId;
+  private MatchSnapshotDto snapshot;
+  private MatchCommentaryDto commentary;
+  private List<MatchCommentaryDto> items;
+
+  @Override
+  public PollDataDto clone() {
+    try {
+      return (PollDataDto) super.clone();
+    } catch (CloneNotSupportedException e) {
+      throw new AssertionError(e);
+    }
+  }
+}

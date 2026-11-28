@@ -1,11 +1,11 @@
 package com.lmda.app.common.dto;
 
 import java.time.Instant;
-import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 
 @Data
-@AllArgsConstructor
+@Builder
 public class PushDataDto implements Cloneable {
   private String provider;
   private String deliveryId;

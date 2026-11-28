@@ -4,54 +4,47 @@ import com.lmda.app.common.dto.*;
 import com.lmda.app.mock.cricketmatch.CricketMatch;
 import com.lmda.app.mock.providers.constant.RevisionType;
 import com.lmda.app.mock.providers.helper.ProviderDataHelper;
+import com.lmda.app.mock.providers.webhook.MatchUpdatesToDataAggregator;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
-import java.util.Stack;
-import java.util.concurrent.atomic.AtomicInteger;
 
-public class PushMatchDataProvider {
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
-  private final Random randomInstance = new Random();
+@Component
+public class PushMatchDataProvider extends MatchDataProvider {
 
-  private boolean toggleDataHoldAndRevision = true;
-  private RevisionType revisionType = RevisionType.SNAPSHOT;
+  private final MatchUpdatesToDataAggregator matchUpdatesToDataAggregator;
 
-  private boolean triggerRevision = false;
+  protected List<PushDataDto> delay = new ArrayList<>();
+  protected List<PushDataDto> revisions = new ArrayList<>();
 
-  private Stack<PushDataDto> delay = new Stack<>();
-  private List<PushDataDto> revisions = new ArrayList<>();
-
-  private final String providerId;
-  private final String providerMatchId;
-  private final AtomicInteger deliverId = new AtomicInteger(0);
-  private int sequence;
-
-  public PushMatchDataProvider(String providerId, String providerMatchId) {
-    this.providerId = providerId;
-    this.providerMatchId = providerMatchId;
+  @Autowired
+  public PushMatchDataProvider(MatchUpdatesToDataAggregator matchUpdatesToDataAggregator) {
+    super("provider-a", "a-match-1001");
+    this.matchUpdatesToDataAggregator = matchUpdatesToDataAggregator;
   }
 
-  public void readMatchData(CricketMatch cricketMatch) {
-
+  @Override
+  public void consume(CricketMatch cricketMatch) {
     sequence += 1;
-
+    Instant now = Instant.now();
     String ballId =
         ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
-
     MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, 1, cricketMatch, null);
     MatchCommentaryDto matchCommentaryDto =
         MatchCommentaryDto.from(ballId, sequence, 1, cricketMatch, null);
 
     PushDataDto pushDataDto =
-        new PushDataDto(
-            providerId,
-            updateAndGetDeliveryId(),
-            Instant.now(),
-            providerMatchId,
-            matchSnapshotDto,
-            matchCommentaryDto);
+        PushDataDto.builder()
+            .provider(providerId)
+            .deliveryId(updateAndGetDeliveryId())
+            .occurredAt(now)
+            .providerMatchId(providerMatchId)
+            .snapshot(matchSnapshotDto)
+            .commentary(matchCommentaryDto)
+            .build();
 
     boolean triggerToWebhook = true;
 
@@ -85,16 +78,26 @@ public class PushMatchDataProvider {
     if (triggerToWebhook) {
       // Deliver to the webhook
       // Deliver delay snapshots too
+
+      matchUpdatesToDataAggregator.triggerWebhook(pushDataDto);
+      if (!delay.isEmpty()) {
+        delay.forEach(matchUpdatesToDataAggregator::triggerWebhook);
+        delay = new ArrayList<>();
+      }
     }
 
     if (triggerRevision) {
       // Update the deliveryId before to current one
       // fetch from revision and trigger
-    }
-  }
 
-  private String updateAndGetDeliveryId() {
-    deliverId.addAndGet(1);
-    return "d" + 1000 + deliverId.get();
+      if (!revisions.isEmpty()) {
+        revisions.forEach(
+            revisionMatchData -> {
+              revisionMatchData.setDeliveryId(updateAndGetDeliveryId());
+              matchUpdatesToDataAggregator.triggerWebhook(revisionMatchData);
+            });
+        revisions = new ArrayList<>();
+      }
+    }
   }
 }
