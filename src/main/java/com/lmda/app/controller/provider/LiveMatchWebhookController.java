@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/webhook")
+@RequestMapping("/data-aggregator/webhook")
 public class LiveMatchWebhookController {
 
   @PostMapping("/live-match-data")
