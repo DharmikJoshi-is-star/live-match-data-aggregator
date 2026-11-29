@@ -12,19 +12,19 @@ import java.util.List;
 public class CricketMatchController {
 
   @GetMapping
-  public ResponseEntity<List<Match>> getAllMatches() {
-    List<Match> matches = List.of();
-    return ResponseEntity.ok(matches);
+  public ResponseEntity<List<MatchDataLite>> getAllMatches() {
+    List<MatchDataLite> matchDatumLites = List.of();
+    return ResponseEntity.ok(matchDatumLites);
   }
 
   @GetMapping("/{id}")
-  public ResponseEntity<MatchInterface> getMatchStatus(
+  public ResponseEntity<MatchDataLite> getMatchStatus(
       @PathVariable(value = "id") String providerMatchId) {
     return null;
   }
 
   @GetMapping("/{id}/score")
-  public ResponseEntity<ScoreDetails> getMatchScore(
+  public ResponseEntity<ScoreData> getMatchScore(
       @PathVariable(value = "id") String providerMatchId) {
     return null;
   }

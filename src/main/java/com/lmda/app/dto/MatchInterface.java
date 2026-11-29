@@ -5,7 +5,7 @@ public interface MatchInterface {
 
   String status();
 
-  Score score();
+  ScoreDataLite score();
 
   String source();
 }

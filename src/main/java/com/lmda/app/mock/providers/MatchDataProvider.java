@@ -9,7 +9,6 @@ import lombok.NonNull;
 public abstract class MatchDataProvider {
 
   protected final String providerId;
-  protected final String providerMatchId;
   protected Random randomInstance = new Random();
   protected boolean toggleDataHoldAndRevision = true;
   protected RevisionType revisionType = RevisionType.SNAPSHOT;
@@ -18,9 +17,8 @@ public abstract class MatchDataProvider {
   protected AtomicInteger deliverId = new AtomicInteger(0);
   protected int sequence = 0;
 
-  public MatchDataProvider(@NonNull String providerId, @NonNull String providerMatchId) {
+  public MatchDataProvider(@NonNull String providerId) {
     this.providerId = providerId;
-    this.providerMatchId = providerMatchId;
   }
 
   abstract void consume(CricketMatch currentStatus);
@@ -29,5 +27,4 @@ public abstract class MatchDataProvider {
     deliverId.addAndGet(1);
     return "d" + 1000 + deliverId.get();
   }
-
 }

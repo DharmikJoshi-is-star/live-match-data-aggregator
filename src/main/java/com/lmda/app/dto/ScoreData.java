@@ -1,6 +1,6 @@
 package com.lmda.app.dto;
 
-public record ScoreDetails(
+public record ScoreData(
     String matchId,
     String status,
     int innings,

@@ -10,6 +10,8 @@ import lombok.Data;
 @Builder
 @AllArgsConstructor
 public class PushDataDto implements Cloneable {
+  private String team1;
+  private String team2;
   private String provider;
   private String deliveryId;
   private Instant occurredAt;

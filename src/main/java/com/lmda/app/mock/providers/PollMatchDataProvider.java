@@ -3,6 +3,7 @@ package com.lmda.app.mock.providers;
 import com.lmda.app.common.dto.MatchCommentaryDto;
 import com.lmda.app.common.dto.MatchSnapshotDto;
 import com.lmda.app.common.dto.PollDataDto;
+import com.lmda.app.constants.Provider;
 import com.lmda.app.mock.cricketmatch.CricketMatch;
 import com.lmda.app.mock.providers.constant.RevisionType;
 import com.lmda.app.mock.providers.helper.ProviderDataHelper;
@@ -16,18 +17,20 @@ import org.springframework.stereotype.Component;
 @Component
 public class PollMatchDataProvider extends MatchDataProvider {
 
+  private static final String PROVIDER_MATCH_ID_PREFIX = "b-";
   private final ProviderBMatchDataRepo providerBMatchDataRepo;
   protected List<PollDataDto> delay = new ArrayList<>();
   protected List<PollDataDto> revisions = new ArrayList<>();
 
   @Autowired
   public PollMatchDataProvider(ProviderBMatchDataRepo providerBMatchDataRepo) {
-    super("provider-b", "b-match-1001");
+    super(Provider.PROVIDER_B.getName());
     this.providerBMatchDataRepo = providerBMatchDataRepo;
   }
 
   @Override
   public void consume(CricketMatch cricketMatch) {
+    String providerMatchId = PROVIDER_MATCH_ID_PREFIX + cricketMatch.getId();
     sequence += 1;
     Instant now = Instant.now();
     String ballId =
@@ -38,6 +41,8 @@ public class PollMatchDataProvider extends MatchDataProvider {
 
     PollDataDto pollDataDto =
         PollDataDto.builder()
+            .team1(cricketMatch.getTeam1())
+            .team2(cricketMatch.getTeam2())
             .provider(providerId)
             .providerMatchId(providerMatchId)
             .snapshot(matchSnapshotDto)

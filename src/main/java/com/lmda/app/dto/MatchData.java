@@ -3,11 +3,10 @@ package com.lmda.app.dto;
 import java.time.Instant;
 import java.util.Map;
 
-public record MatchDetailedStatus(
+public record MatchData(
     String id,
     String status,
-    Score score,
+    ScoreDataLite scoreDataLite,
     String source,
     Instant lastUpdatedAt,
-    Map<String, String> providers)
-    implements MatchInterface {}
+    Map<String, String> providers) {}

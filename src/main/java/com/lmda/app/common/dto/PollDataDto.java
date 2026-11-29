@@ -8,6 +8,8 @@ import lombok.Data;
 @Data
 @Builder
 public class PollDataDto implements Cloneable {
+  private String team1;
+  private String team2;
   private String provider;
   private String providerMatchId;
   private MatchSnapshotDto snapshot;

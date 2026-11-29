@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,7 +18,14 @@ public class MatchUpdatesToDataAggregator {
   private final ObjectMapper objectMapper = new ObjectMapper();
   private final String url = "http://localhost:8088/data-aggregator/webhook/live-match-data";
 
-  public void triggerWebhook(PushDataDto pushDataDto) {
+  @Retryable(
+      includes = {IOException.class},
+      maxRetries = 3, // 1 initial attempt + up to 3 retries
+      delay = 1000, // 1 second initial delay
+      multiplier = 2.0 // Exponential backoff (1s, 2s, 4s)
+      )
+  public void triggerWebhookHandleRetry(PushDataDto pushDataDto)
+      throws IOException, InterruptedException {
     HttpClient httpClient = HttpClient.newHttpClient();
 
     HttpRequest request =
@@ -30,11 +38,18 @@ public class MatchUpdatesToDataAggregator {
     HttpResponse.BodyHandler<Void> responseBodyHandler = HttpResponse.BodyHandlers.discarding();
     try {
       httpClient.send(request, responseBodyHandler);
-    } catch (IOException e) {
-
-      log.error("IOException occurred while sending webhook to data-aggregator!!", e);
     } catch (InterruptedException e) {
       log.error("InterruptedException occurred while sending webhook to data-aggregator!!", e);
+      throw e;
+    }
+  }
+
+  public void triggerWebhook(PushDataDto pushDataDto) {
+    try {
+      triggerWebhookHandleRetry(pushDataDto);
+    } catch (Exception e) {
+      log.error("InterruptedException occurred while sending webhook to data-aggregator!!", e);
+      // PUSH TO QUEUE
     }
   }
 }

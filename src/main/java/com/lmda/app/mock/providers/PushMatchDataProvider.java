@@ -1,6 +1,7 @@
 package com.lmda.app.mock.providers;
 
 import com.lmda.app.common.dto.*;
+import com.lmda.app.constants.Provider;
 import com.lmda.app.mock.cricketmatch.CricketMatch;
 import com.lmda.app.mock.providers.constant.RevisionType;
 import com.lmda.app.mock.providers.helper.ProviderDataHelper;
@@ -8,13 +9,13 @@ import com.lmda.app.mock.providers.webhook.MatchUpdatesToDataAggregator;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PushMatchDataProvider extends MatchDataProvider {
 
+  private static final String PROVIDER_MATCH_ID_PREFIX = "a-";
   private final MatchUpdatesToDataAggregator matchUpdatesToDataAggregator;
 
   protected List<PushDataDto> delay = new ArrayList<>();
@@ -22,12 +23,13 @@ public class PushMatchDataProvider extends MatchDataProvider {
 
   @Autowired
   public PushMatchDataProvider(MatchUpdatesToDataAggregator matchUpdatesToDataAggregator) {
-    super("provider-a", "a-match-1001");
+    super(Provider.PROVIDER_A.getName());
     this.matchUpdatesToDataAggregator = matchUpdatesToDataAggregator;
   }
 
   @Override
   public void consume(CricketMatch cricketMatch) {
+    String providerMatchId = PROVIDER_MATCH_ID_PREFIX + cricketMatch.getId();
     sequence += 1;
     Instant now = Instant.now();
     String ballId =
@@ -38,6 +40,8 @@ public class PushMatchDataProvider extends MatchDataProvider {
 
     PushDataDto pushDataDto =
         PushDataDto.builder()
+            .team1(cricketMatch.getTeam1())
+            .team2(cricketMatch.getTeam2())
             .provider(providerId)
             .deliveryId(updateAndGetDeliveryId())
             .occurredAt(now)

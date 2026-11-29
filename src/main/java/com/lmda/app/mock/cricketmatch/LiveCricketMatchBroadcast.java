@@ -1,7 +1,10 @@
 package com.lmda.app.mock.cricketmatch;
 
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
+import java.util.Arrays;
+import java.util.List;
 import lombok.AllArgsConstructor;
+import org.antlr.v4.runtime.misc.Pair;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -15,6 +18,7 @@ public class LiveCricketMatchBroadcast implements ApplicationRunner {
 
   private final Float maxOvers;
   private final Long ballDelay;
+
   private final ApplicationEventPublisher applicationEventPublisher;
 
   @Autowired
@@ -34,17 +38,43 @@ public class LiveCricketMatchBroadcast implements ApplicationRunner {
 
   @Override
   public void run(ApplicationArguments args) throws Exception {
-    CricketMatch cricketMatch = new CricketMatch(maxOvers);
-    cricketMatch.start();
-    publishLiveCricketMatchUpdates(cricketMatch);
-    while (!MatchStatus.FINISH.equals(cricketMatch.getStatus())) {
-      cricketMatch.nextBall();
-      cricketMatch.newCommentary();
+    Pair<String, String> match_TeamAVsTeamB = getTeamAVsTeamB();
+
+    int id = 1000;
+    int count = 3;
+
+    while (count-- > 0) {
+      id += 1;
+      CricketMatch cricketMatch =
+          new CricketMatch("match-" + id, match_TeamAVsTeamB.a, match_TeamAVsTeamB.b, maxOvers);
+
+      // Match Scheduled
+      cricketMatch.scheduled();
       publishLiveCricketMatchUpdates(cricketMatch);
-      if (cricketMatch.isInningsFinished()) {
+
+      // Match Started
+      cricketMatch.start();
+      publishLiveCricketMatchUpdates(cricketMatch);
+
+      while (!MatchStatus.FINISH.equals(cricketMatch.getStatus())) {
+        cricketMatch.nextBall();
+        cricketMatch.newCommentary();
         publishLiveCricketMatchUpdates(cricketMatch);
+        if (cricketMatch.isInningsFinished()) {
+          publishLiveCricketMatchUpdates(cricketMatch);
+        }
+        Thread.sleep(ballDelay);
       }
-      Thread.sleep(ballDelay);
     }
+  }
+
+  private Pair<String, String> getTeamAVsTeamB() {
+    List<String> teams = Arrays.asList("IND", "AUS", "ENG", "NZ", "PAK", "SL", "SA", "WI");
+    String team1 = teams.get((int) (Math.random() * 8));
+    String team2;
+    do {
+      team2 = teams.get((int) (Math.random() * 8));
+    } while (team1.equalsIgnoreCase(team2));
+    return new Pair<>(team1, team2);
   }
 }
