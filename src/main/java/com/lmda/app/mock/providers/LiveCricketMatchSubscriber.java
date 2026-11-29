@@ -2,6 +2,7 @@ package com.lmda.app.mock.providers;
 
 import com.lmda.app.mock.cricketmatch.CricketMatch;
 import com.lmda.app.mock.providers.helper.ProviderDataHelper;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,7 @@ public class LiveCricketMatchSubscriber {
 
   @EventListener
   public void handleMatchUpdateProviderA(CricketMatch currentStatus) {
-    List<MatchDataProvider> providers = matchDataProviders;
+    List<MatchDataProvider> providers = new ArrayList<>(matchDataProviders);
     if (ProviderDataHelper.getRandomFlag(randomlyProviderMissingEvent)) {
       if (toggle) {
         providers.remove(0);

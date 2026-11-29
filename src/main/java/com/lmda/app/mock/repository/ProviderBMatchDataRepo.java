@@ -2,12 +2,11 @@ package com.lmda.app.mock.repository;
 
 import com.lmda.app.common.dto.MatchCommentaryDto;
 import com.lmda.app.common.dto.MatchSnapshotDto;
-import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 
 @Component
 public class ProviderBMatchDataRepo {
@@ -20,6 +19,7 @@ public class ProviderBMatchDataRepo {
   }
 
   public void addCommentary(MatchCommentaryDto newCommentary) {
+    if (newCommentary == null) return;
     this.items.add(newCommentary);
   }
 
