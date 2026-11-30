@@ -49,13 +49,12 @@ public class ProviderDataIngestionService {
 
     Long matchId = matchService.getOrCreateMatch(pollDataDto);
 
-    if (MatchStatus.FINISH.equals(pollDataDto.getSnapshot().getStatus())) {
-      Match match = matchService.getMatchById(matchId);
-      match.setStatus(MatchStatus.FINISH);
-      matchService.save(match);
-    }
-
     if (null != pollDataDto.getSnapshot()) {
+      if (MatchStatus.FINISH.equals(pollDataDto.getSnapshot().getStatus())) {
+        Match match = matchService.getMatchById(matchId);
+        match.setStatus(MatchStatus.FINISH);
+        matchService.save(match);
+      }
       ProviderSnapshot providerSnapshot =
           ModelDataMapper.convertToProviderSnapshot(matchId, pollDataDto);
       providerSnapshotRepository.save(providerSnapshot);

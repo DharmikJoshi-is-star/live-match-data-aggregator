@@ -79,12 +79,14 @@ public class PollMatchDataProvider extends MatchDataProvider {
     }
 
     if (saveToRepo) {
+      providerBMatchDataRepo.updatePollDataDto(pollDataDto);
       providerBMatchDataRepo.updateSnapshot(matchSnapshotDto);
       providerBMatchDataRepo.addCommentary(matchCommentaryDto);
 
       if (!delay.isEmpty()) {
         delay.forEach(
             delayedMatchData -> {
+              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
               providerBMatchDataRepo.updateSnapshot(delayedMatchData.getSnapshot());
               providerBMatchDataRepo.addCommentary(delayedMatchData.getCommentary());
             });
@@ -99,6 +101,7 @@ public class PollMatchDataProvider extends MatchDataProvider {
       if (!revisions.isEmpty()) {
         revisions.forEach(
             revisionMatchData -> {
+              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
               providerBMatchDataRepo.updateSnapshot(revisionMatchData.getSnapshot());
               providerBMatchDataRepo.addCommentary(revisionMatchData.getCommentary());
             });

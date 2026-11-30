@@ -42,8 +42,12 @@ public class ProviderBPollDataJob {
     PollDataDto snapshotPollData = providerBAPIIntegration.getSnapshot(providerMatchId);
     PollDataDto commentaryPollData = providerBAPIIntegration.getCommentaryItems(providerMatchId);
 
-    providerDataIngestionService.ingestFromPollProvider(snapshotPollData);
-    providerDataIngestionService.ingestFromPollProvider(commentaryPollData);
+    if (snapshotPollData != null) {
+      providerDataIngestionService.ingestFromPollProvider(snapshotPollData);
+    }
+    if (commentaryPollData != null) {
+      providerDataIngestionService.ingestFromPollProvider(commentaryPollData);
+    }
 
     log.info(
         "Successfully!! Polled data from provider B for provider matchId: {}", providerMatchId);

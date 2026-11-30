@@ -1,3 +1,7 @@
 package com.lmda.app.dto;
 
-public record MatchDataLite(String id, String status, ScoreDataLite scoreDataLite, String source) {}
+import lombok.Builder;
+
+@Builder
+public record MatchDataLite(
+    Long id, String name, String status, ScoreDataLite scoreDataLite, String source) {}

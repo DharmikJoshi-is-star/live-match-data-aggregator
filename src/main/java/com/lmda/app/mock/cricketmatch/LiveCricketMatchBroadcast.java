@@ -3,6 +3,8 @@ package com.lmda.app.mock.cricketmatch;
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
+
 import lombok.AllArgsConstructor;
 import org.antlr.v4.runtime.misc.Pair;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,13 +42,17 @@ public class LiveCricketMatchBroadcast implements ApplicationRunner {
   public void run(ApplicationArguments args) throws Exception {
     Pair<String, String> match_TeamAVsTeamB = getTeamAVsTeamB();
 
-    int id = 1000;
+    int id = new Random().hashCode();
     int count = 3;
 
     while (count-- > 0) {
       id += 1;
       CricketMatch cricketMatch =
-          new CricketMatch("match-" + id, match_TeamAVsTeamB.a, match_TeamAVsTeamB.b, maxOvers);
+          new CricketMatch(
+              "match-" + new Random().hashCode() + "-" + count,
+              match_TeamAVsTeamB.a,
+              match_TeamAVsTeamB.b,
+              maxOvers);
 
       // Match Scheduled
       cricketMatch.scheduled();

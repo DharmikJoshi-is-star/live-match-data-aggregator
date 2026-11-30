@@ -1,17 +1,21 @@
 package com.lmda.app.dto;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.List;
 
-public record CommentaryDetails(String matchId, String source, List<CommentaryItems> items) {
+@Builder
+public record CommentaryDetails(Long matchId, String source, List<CommentaryItem> items) {
 
-  static record CommentaryItems(
+  @Builder
+  public record CommentaryItem(
       String ballId,
-      String sequence,
-      String revision,
-      String innings,
-      String over,
-      String ball,
+      Integer sequence,
+      Integer revision,
+      Integer innings,
+      Integer over,
+      Integer ball,
       String text,
       Instant occurredAt) {}
 }

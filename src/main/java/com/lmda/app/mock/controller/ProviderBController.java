@@ -1,10 +1,9 @@
 package com.lmda.app.mock.controller;
 
-import com.lmda.app.common.dto.MatchCommentaryDto;
+import com.lmda.app.common.dto.PollDataDto;
 import com.lmda.app.mock.repository.ProviderBMatchDataRepo;
 import io.micrometer.common.util.StringUtils;
 import java.time.Instant;
-import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -36,10 +35,10 @@ public class ProviderBController {
         providerMatchId,
         lastCommentaryAt);
 
-    List<MatchCommentaryDto> items =
+    PollDataDto pollDataDto =
         providerBMatchDataRepo.getCommentary(
             StringUtils.isBlank(lastCommentaryAt) ? null : Instant.parse(lastCommentaryAt));
 
-    return ResponseEntity.ok(items);
+    return ResponseEntity.ok(pollDataDto);
   }
 }

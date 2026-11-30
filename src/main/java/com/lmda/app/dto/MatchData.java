@@ -1,10 +1,14 @@
 package com.lmda.app.dto;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.Map;
 
+@Builder
 public record MatchData(
-    String id,
+    Long id,
+    String name,
     String status,
     ScoreDataLite scoreDataLite,
     String source,

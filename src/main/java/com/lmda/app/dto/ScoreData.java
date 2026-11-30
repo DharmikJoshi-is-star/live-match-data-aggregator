@@ -1,11 +1,16 @@
 package com.lmda.app.dto;
 
+import lombok.Builder;
+
+import java.time.Instant;
+
+@Builder
 public record ScoreData(
-    String matchId,
+    Long matchId,
     String status,
-    int innings,
-    int runs,
-    int wickets,
+    Integer innings,
+    Integer runs,
+    Integer wickets,
     String overs,
     String source,
-    String updatedAt) {}
+    Instant updatedAt) {}

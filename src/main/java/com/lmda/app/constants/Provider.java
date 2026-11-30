@@ -22,4 +22,13 @@ public enum Provider {
     }
     return Optional.empty();
   }
+
+  public static Provider getFirstNonPrimaryProvider() {
+    for (Provider provider : Provider.values()) {
+      if (!provider.isPrimary()) {
+        return provider;
+      }
+    }
+    return null;
+  }
 }

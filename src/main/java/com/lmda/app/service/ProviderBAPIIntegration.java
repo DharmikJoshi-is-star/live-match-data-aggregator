@@ -2,6 +2,8 @@ package com.lmda.app.service;
 
 import com.lmda.app.common.dto.PollDataDto;
 import java.net.URI;
+import java.time.Instant;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -10,8 +12,10 @@ import org.springframework.web.client.RestClient;
 @Slf4j
 public class ProviderBAPIIntegration {
 
-  String getSnapshotUrl = "http://localhost:8080/data-aggregator/provider/matches/%s/score";
-  String getCommentaryUrl = "http://localhost:8080/data-aggregator/provider/matches/%s/commentary";
+  String getSnapshotUrl = "http://localhost:8088/data-aggregator/provider/matches/%s/score";
+  String getCommentaryUrl =
+      "http://localhost:8088/data-aggregator/provider/matches/%s/commentary?lastCommentaryAt=%s";
+  Instant now;
 
   public PollDataDto getSnapshot(String providerMatchId) {
     try {
@@ -28,9 +32,10 @@ public class ProviderBAPIIntegration {
 
   public PollDataDto getCommentaryItems(String providerMatchId) {
     try {
+      now = Instant.now();
       return RestClient.create()
           .get()
-          .uri(URI.create(String.format(getCommentaryUrl, providerMatchId)))
+          .uri(URI.create(String.format(getCommentaryUrl, providerMatchId, now)))
           .retrieve()
           .body(PollDataDto.class);
     } catch (Exception e) {

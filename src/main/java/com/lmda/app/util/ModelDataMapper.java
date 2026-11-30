@@ -19,6 +19,7 @@ public class ModelDataMapper {
         .runs(pushDataDto.getSnapshot().getRuns())
         .overs(String.format("%.1f", pushDataDto.getSnapshot().getOvers()))
         .innings(pushDataDto.getSnapshot().getInnings())
+        .status(pushDataDto.getSnapshot().getStatus().name())
         .receivedAt(Instant.now())
         .wickets(pushDataDto.getSnapshot().getWickets())
         .providerTimestamp(pushDataDto.getSnapshot().getAsOf())
@@ -33,6 +34,7 @@ public class ModelDataMapper {
         .runs(pollDataDto.getSnapshot().getRuns())
         .overs(String.format("%.1f", pollDataDto.getSnapshot().getOvers()))
         .innings(pollDataDto.getSnapshot().getInnings())
+        .status(pollDataDto.getSnapshot().getStatus().name())
         .receivedAt(Instant.now())
         .wickets(pollDataDto.getSnapshot().getWickets())
         .providerTimestamp(pollDataDto.getSnapshot().getAsOf())
@@ -64,25 +66,27 @@ public class ModelDataMapper {
   }
 
   public static List<Commentary> convertToCommentaries(Long matchId, PollDataDto pollDataDto) {
-    return pollDataDto.getItems().stream()
-        .map(
-            item ->
-                Commentary.builder()
-                    .id(
-                        CommentaryId.builder()
-                            .provider(pollDataDto.getProvider())
-                            .ballId(item.getBallId())
-                            .matchId(matchId)
-                            .build())
-                    .overNo(item.getOver().intValue())
-                    .ballNo(item.getBall())
-                    .innings(item.getInnings())
-                    .occurredAt(Instant.now())
-                    .providerTimestamp(item.getOccurredAt())
-                    .revision(item.getRevision())
-                    .sequence(item.getSequence())
-                    .text(item.getText())
-                    .build())
-        .collect(Collectors.toList());
+    return null != pollDataDto.getItems()
+        ? pollDataDto.getItems().stream()
+            .map(
+                item ->
+                    Commentary.builder()
+                        .id(
+                            CommentaryId.builder()
+                                .provider(pollDataDto.getProvider())
+                                .ballId(item.getBallId())
+                                .matchId(matchId)
+                                .build())
+                        .overNo(item.getOver().intValue())
+                        .ballNo(item.getBall())
+                        .innings(item.getInnings())
+                        .occurredAt(Instant.now())
+                        .providerTimestamp(item.getOccurredAt())
+                        .revision(item.getRevision())
+                        .sequence(item.getSequence())
+                        .text(item.getText())
+                        .build())
+            .collect(Collectors.toList())
+        : new ArrayList<>();
   }
 }
