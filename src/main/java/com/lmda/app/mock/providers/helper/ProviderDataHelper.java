@@ -15,6 +15,6 @@ public class ProviderDataHelper {
   }
 
   public static String generateBallId(Integer innings, Float overs) {
-    return String.format("inn%s-%f", innings, overs);
+    return String.format("inn%s-%.1f", innings, overs);
   }
 }

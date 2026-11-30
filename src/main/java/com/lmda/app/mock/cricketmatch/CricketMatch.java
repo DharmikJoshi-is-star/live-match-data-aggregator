@@ -8,25 +8,40 @@ import lombok.Getter;
 
 @Getter
 public class CricketMatch implements Cloneable {
+
+  private String id;
+  private String team1;
+  private String team2;
   private static final Float MAX_OVER_MATCH = 20F;
-  private final Float totalOvers;
+  private Float totalOvers = 0f;
   private Instant instant;
 
   @Getter private MatchStatus status;
   @Getter private int innings;
-  private Integer totalRuns;
-  private Integer wickets;
+  private Integer totalRuns = 0;
+  private Integer wickets = 0;
   private Integer currentBall = 0;
   @Getter private Integer completedOvers = 0;
-  @Getter private Float currentOver;
+  @Getter private Float currentOver = 0f;
   private String liveCommentaryText;
-  private Integer runOnCurrentBall;
+  private Integer runOnCurrentBall = 0;
 
   private boolean isWicket;
-  private int secondInningsTarget;
+  private Integer secondInningsTarget = Integer.MAX_VALUE;
 
-  public CricketMatch(Float maxOvers) {
+  public CricketMatch(String id, String team1, String team2, Float maxOvers) {
+    this.id = id;
+    this.team1 = team1;
+    this.team2 = team2;
     this.totalOvers = maxOvers > MAX_OVER_MATCH ? MAX_OVER_MATCH : maxOvers;
+  }
+
+  public void scheduled() {
+    status = MatchStatus.SCHEDULED;
+    liveCommentaryText =
+        String.format(
+            "%s over match id %s is scheduled between %s vs %s", totalOvers, id, team1, team2);
+    isWicket = false;
   }
 
   public void start() {
@@ -62,7 +77,7 @@ public class CricketMatch implements Cloneable {
   }
 
   public boolean isInningsFinished() {
-    if (currentOver >= totalOvers || wickets >= 10) {
+    if (currentOver >= totalOvers || wickets >= 10 || totalRuns > secondInningsTarget) {
       if (innings == 1) {
         innings += 1;
         secondInningsTarget = totalRuns;
@@ -97,17 +112,21 @@ public class CricketMatch implements Cloneable {
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CricketMatch.class);
 
   public void printLiveUpdate() {
-    log.info(
-        "[{}] Innings {} | Status: {} | Score: {}/{} | Overs: {}.{} | Runs this ball: {} | {}",
-        this.getInstant(),
-        this.getInnings(),
-        this.getStatus(),
-        this.getTotalRuns(),
-        this.getWickets(),
-        this.getCompletedOvers(),
-        this.getCurrentBall(),
-        this.getRunOnCurrentBall(),
-        this.getLiveCommentaryText());
+    if (this.status == MatchStatus.SCHEDULED) {
+      log.info(" Status: {} | {}", MatchStatus.SCHEDULED, this.getLiveCommentaryText());
+    } else {
+      log.info(
+          "[{}] Innings {} | Status: {} | Score: {}/{} | Overs: {}.{} | Runs this ball: {} | {}",
+          this.getInstant(),
+          this.getInnings(),
+          this.getStatus(),
+          this.getTotalRuns(),
+          this.getWickets(),
+          this.getCompletedOvers(),
+          this.getCurrentBall(),
+          this.getRunOnCurrentBall(),
+          this.getLiveCommentaryText());
+    }
   }
 
   @Override

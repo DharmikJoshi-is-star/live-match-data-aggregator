@@ -2,99 +2,111 @@ package com.lmda.app.mock.providers;
 
 import com.lmda.app.common.dto.MatchCommentaryDto;
 import com.lmda.app.common.dto.MatchSnapshotDto;
-import com.lmda.app.mock.providers.helper.ProviderDataHelper;
-import com.lmda.app.common.dto.PushDataDto;
+import com.lmda.app.common.dto.PollDataDto;
+import com.lmda.app.constants.Provider;
 import com.lmda.app.mock.cricketmatch.CricketMatch;
-
+import com.lmda.app.mock.providers.constant.RevisionType;
+import com.lmda.app.mock.providers.helper.ProviderDataHelper;
+import com.lmda.app.mock.repository.ProviderBMatchDataRepo;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
-import java.util.Stack;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
-public class PollMatchDataProvider {
+@Component
+public class PollMatchDataProvider extends MatchDataProvider {
 
-  private final List<Integer> randomDecider1Outof13 =
-      new ArrayList<>(List.of(0, 2, 4, 6, 8, 10, 3, 12, 14, 16, 18, 20, 22));
-  private Random randomDataHoldDecider = new Random();
-  private boolean toggleDataHoldAndRevision = true;
-  private boolean toggleRevisionType = true;
+  private static final String PROVIDER_MATCH_ID_PREFIX = "b-";
+  private final ProviderBMatchDataRepo providerBMatchDataRepo;
+  protected List<PollDataDto> delay = new ArrayList<>();
+  protected List<PollDataDto> revisions = new ArrayList<>();
 
-  private boolean triggerRevisionVersion = true;
-  private boolean triggerToWebhook = true;
-
-  private Stack<PushDataDto> delay = new Stack<>();
-
-  private List<PushDataDto> revisions = new ArrayList<>();
-
-  private final String providerId;
-  private final String providerMatchId;
-  private int deliverId = 1000;
-  private int sequence;
-  private int revision;
-
-  public PollMatchDataProvider(String providerId, String providerMatchId) {
-    this.providerId = providerId;
-    this.providerMatchId = providerMatchId;
+  @Autowired
+  public PollMatchDataProvider(ProviderBMatchDataRepo providerBMatchDataRepo) {
+    super(Provider.PROVIDER_B.getName());
+    this.providerBMatchDataRepo = providerBMatchDataRepo;
   }
 
-  public void readMatchData(CricketMatch cricketMatch) {
+  @Override
+  public void consume(CricketMatch cricketMatch) {
+    String providerMatchId = PROVIDER_MATCH_ID_PREFIX + cricketMatch.getId();
     sequence += 1;
-    revision = 1;
-
     Instant now = Instant.now();
-
-    MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, revision, cricketMatch, now);
-
-    String ballId = ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
-
+    String ballId =
+        ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
+    MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, 1, cricketMatch, now);
     MatchCommentaryDto matchCommentaryDto =
-        MatchCommentaryDto.from(ballId, sequence, revision, cricketMatch, now);
+        MatchCommentaryDto.from(ballId, sequence, 1, cricketMatch, now);
 
-    deliverId += 1;
-    PushDataDto pushDataDto =
-        new PushDataDto(
-            providerId,
-            "d" + deliverId,
-            Instant.now(),
-            providerMatchId,
-                matchSnapshotDto,
-                matchCommentaryDto);
-    triggerToWebhook = true;
-    boolean randomDecider1Outof13 = ProviderDataHelper.getRandomFlag(randomDataHoldDecider);
-    if (randomDecider1Outof13) {
+    PollDataDto pollDataDto =
+        PollDataDto.builder()
+            .team1(cricketMatch.getTeam1())
+            .team2(cricketMatch.getTeam2())
+            .provider(providerId)
+            .providerMatchId(providerMatchId)
+            .snapshot(matchSnapshotDto)
+            .commentary(matchCommentaryDto)
+            .build();
+
+    boolean saveToRepo = true;
+
+    boolean holdOrReviseTheMatchScore = ProviderDataHelper.getRandomFlag(randomInstance);
+    if (holdOrReviseTheMatchScore) {
       if (toggleDataHoldAndRevision) {
         // Hold the data
-        delay.add(pushDataDto);
-        triggerToWebhook = false;
+        delay.add(pollDataDto);
+        saveToRepo = false;
       } else {
         // Revision the data
 
-        PushDataDto revision = pushDataDto.clone();
+        PollDataDto revision = pollDataDto.clone();
         revision.getSnapshot().setRevision(revision.getSnapshot().getRevision() + 1);
 
-        if (toggleRevisionType) {
+        if (RevisionType.SNAPSHOT.equals(revisionType)) {
           // Reducing 1 run from snapshot to correct later in revision
-          pushDataDto.getSnapshot().setRuns(pushDataDto.getSnapshot().getRuns() - 1);
+          pollDataDto.getSnapshot().setRuns(pollDataDto.getSnapshot().getRuns() - 1);
           revision.setCommentary(null);
         } else {
-          pushDataDto.getCommentary().setText("Revision: " + pushDataDto.getCommentary().getText());
+          pollDataDto.getCommentary().setText("Revision: " + pollDataDto.getCommentary().getText());
           revision.setSnapshot(null);
         }
-        triggerRevisionVersion = !triggerRevisionVersion;
-        toggleRevisionType = !toggleRevisionType;
+        triggerRevision = !triggerRevision;
+        revisionType = revisionType.toggle();
         revisions.add(revision);
       }
       toggleDataHoldAndRevision = !toggleDataHoldAndRevision;
     }
 
-    if (triggerToWebhook) {
-      // Deliver to the DB
-      // Deliver delay snapshots too
+    if (saveToRepo) {
+      providerBMatchDataRepo.updatePollDataDto(pollDataDto);
+      providerBMatchDataRepo.updateSnapshot(matchSnapshotDto);
+      providerBMatchDataRepo.addCommentary(matchCommentaryDto);
+
+      if (!delay.isEmpty()) {
+        delay.forEach(
+            delayedMatchData -> {
+              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
+              providerBMatchDataRepo.updateSnapshot(delayedMatchData.getSnapshot());
+              providerBMatchDataRepo.addCommentary(delayedMatchData.getCommentary());
+            });
+        delay = new ArrayList<>();
+      }
     }
 
-    if (triggerRevisionVersion) {
-      // fetch from revision and DB
+    if (triggerRevision) {
+      // Update the deliveryId before to current one
+      // fetch from revision and trigger
+
+      if (!revisions.isEmpty()) {
+        revisions.forEach(
+            revisionMatchData -> {
+              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
+              providerBMatchDataRepo.updateSnapshot(revisionMatchData.getSnapshot());
+              providerBMatchDataRepo.addCommentary(revisionMatchData.getCommentary());
+            });
+        revisions = new ArrayList<>();
+      }
     }
   }
 }
