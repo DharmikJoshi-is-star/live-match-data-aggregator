@@ -24,7 +24,8 @@ public record MatchData(
             .status(match.getStatus().name());
     if (Objects.nonNull(snapshot)) {
       matchDataBuilder
-          .source(snapshot.getSource())
+          .status(snapshot.getStatus())
+          .source(snapshot.getId().getProvider())
           .lastUpdatedAt(snapshot.getReceivedAt())
           .scoreDataLite(
               ScoreDataLite.builder()

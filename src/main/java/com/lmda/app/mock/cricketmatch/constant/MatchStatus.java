@@ -1,6 +1,9 @@
 package com.lmda.app.mock.cricketmatch.constant;
 
 public enum MatchStatus {
+  SCHEDULED,
   LIVE,
-  FINISH;
+  INNINGS_BREAK,
+  COMPLETED,
+  ABANDONED;
 }

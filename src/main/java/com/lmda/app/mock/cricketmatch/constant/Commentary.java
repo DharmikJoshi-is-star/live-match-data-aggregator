@@ -12,6 +12,8 @@ public class Commentary {
   public static String DEFAULT = "Good cricket all around.";
 
   public static String SECOND_INNINGS_BEGIN = "2nd innings begins!";
+  public static String INNINGS_BREAK = "Innings break! %s runs needed to win.";
   public static String MATCH_FINISH = "Match Finished!";
+  public static String MATCH_ABANDONED = "Rain has washed out the play. Match abandoned.";
   public static String TIE = "it was a tie";
 }

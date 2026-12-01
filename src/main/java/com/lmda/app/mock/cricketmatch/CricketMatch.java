@@ -37,7 +37,7 @@ public class CricketMatch implements Cloneable {
   }
 
   public void scheduled() {
-    status = MatchStatus.LIVE;
+    status = MatchStatus.SCHEDULED;
     liveCommentaryText =
         String.format(
             "%s over match id %s is scheduled between %s vs %s", totalOvers, id, team1, team2);
@@ -57,6 +57,9 @@ public class CricketMatch implements Cloneable {
 
   public void nextBall() {
     instant = Instant.now();
+    if (status == MatchStatus.INNINGS_BREAK) {
+      status = MatchStatus.LIVE;
+    }
     currentBall += 1;
 
     if (currentBall == 6) {
@@ -87,10 +90,11 @@ public class CricketMatch implements Cloneable {
         totalRuns = 0;
         wickets = 0;
         runOnCurrentBall = 0;
-        liveCommentaryText = Commentary.SECOND_INNINGS_BEGIN;
+        status = MatchStatus.INNINGS_BREAK;
+        liveCommentaryText = String.format(Commentary.INNINGS_BREAK, secondInningsTarget + 1);
         isWicket = false;
       } else {
-        status = MatchStatus.FINISH;
+        status = MatchStatus.COMPLETED;
         liveCommentaryText = Commentary.MATCH_FINISH;
         if (totalRuns > secondInningsTarget) {
           liveCommentaryText += " " + Commentary.SECOND_INNINGS_WINS;
@@ -103,6 +107,16 @@ public class CricketMatch implements Cloneable {
       return true;
     }
     return false;
+  }
+
+  public void abandon() {
+    status = MatchStatus.ABANDONED;
+    liveCommentaryText = Commentary.MATCH_ABANDONED;
+    isWicket = false;
+  }
+
+  public boolean isMatchOver() {
+    return status == MatchStatus.COMPLETED || status == MatchStatus.ABANDONED;
   }
 
   public void newCommentary() {

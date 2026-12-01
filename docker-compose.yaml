@@ -1,33 +1,40 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     environment:
-      POSTGRES_DB: aggregator
-      POSTGRES_USER: SANDBOX
-      POSTGRES_PASSWORD: PASSWORD
+      POSTGRES_DB: ${POSTGRES_DB:-aggregator}
+      POSTGRES_USER: ${POSTGRES_USER:-SANDBOX}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-PASSWORD}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d aggregator"]
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 2s
       timeout: 5s
-      retries: 15
+      retries: 30
+    restart: unless-stopped
 
-#  app:
-#    build:
-#      context: .
-#      dockerfile: Dockerfile
-#    ports:
-#      - "8080:8080"
-#    environment:
-#      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/aggregator
-#      SPRING_DATASOURCE_USERNAME: app
-#      SPRING_DATASOURCE_PASSWORD: app
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
+  aggregator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-aggregator}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-SANDBOX}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-PASSWORD}
+      PROVIDER_A_WEBHOOK_URL: http://localhost:8088/data-aggregator/webhook/live-match-data
+      PROVIDER_B_BASE_URL: http://localhost:8088/data-aggregator/provider/matches
+      POLLER_PROVIDER_B_INTERVAL_MS: ${POLL_INTERVAL_MS:-10000}
+      MOCK_GENERATOR_ENABLED: ${MOCK_GENERATOR_ENABLED:-true}
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx512m}
+    ports:
+      - "${APP_PORT:-8088}:8088"
+    restart: unless-stopped
 
 volumes:
-  pgdata: {}
+  pgdata: { }

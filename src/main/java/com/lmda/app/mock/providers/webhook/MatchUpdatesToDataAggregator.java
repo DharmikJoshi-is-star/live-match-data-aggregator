@@ -1,14 +1,14 @@
 package com.lmda.app.mock.providers.webhook;
 
 import com.lmda.app.common.dto.PushDataDto;
-import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
@@ -16,31 +16,31 @@ import tools.jackson.databind.ObjectMapper;
 public class MatchUpdatesToDataAggregator {
 
   private final ObjectMapper objectMapper = new ObjectMapper();
-  private final String url = "http://localhost:8088/data-aggregator/webhook/live-match-data";
+
+  /** Aggregator webhook this mock provider POSTs to. Set with provider-a.webhook-url. */
+  @Value("${provider-a.webhook-url:http://localhost:8088/data-aggregator/webhook/live-match-data}")
+  private String url;
 
   @Retryable(
-      includes = {IOException.class},
+      includes = {RuntimeException.class},
       maxRetries = 3, // 1 initial attempt + up to 3 retries
       delay = 1000, // 1 second initial delay
       multiplier = 2.0 // Exponential backoff (1s, 2s, 4s)
       )
-  public void triggerWebhookHandleRetry(PushDataDto pushDataDto)
-      throws IOException, InterruptedException {
-    HttpClient httpClient = HttpClient.newHttpClient();
-
-    HttpRequest request =
-        HttpRequest.newBuilder(URI.create(url))
-            .header("Content-Type", "application/json")
-            .POST(
-                HttpRequest.BodyPublishers.ofString(
-                    objectMapper.writer().writeValueAsString(pushDataDto)))
-            .build();
-    HttpResponse.BodyHandler<Void> responseBodyHandler = HttpResponse.BodyHandlers.discarding();
+  public void triggerWebhookHandleRetry(PushDataDto pushDataDto) {
     try {
-      httpClient.send(request, responseBodyHandler);
-    } catch (InterruptedException e) {
-      log.error("InterruptedException occurred while sending webhook to data-aggregator!!", e);
-      throw e;
+      @Nullable Map response =
+          RestClient.create()
+              .post()
+              .uri(URI.create(url))
+              .header("Content-Type", "application/json")
+              .body(objectMapper.writer().writeValueAsString(pushDataDto))
+              .retrieve()
+              .body(Map.class);
+      log.info("Webhook response status: {} to data-aggregator!!", response);
+    } catch (Exception e) {
+      log.error("Exception occurred while calling the data-aggregator webhook!", e);
+      throw new RuntimeException("Exception occurred while calling the data-aggregator webhook");
     }
   }
 
@@ -48,7 +48,7 @@ public class MatchUpdatesToDataAggregator {
     try {
       triggerWebhookHandleRetry(pushDataDto);
     } catch (Exception e) {
-      log.error("InterruptedException occurred while sending webhook to data-aggregator!!", e);
+      log.error("RuntimeException occurred while sending webhook to data-aggregator!!", e);
       // PUSH TO QUEUE
     }
   }

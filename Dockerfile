@@ -1,14 +1,19 @@
 FROM eclipse-temurin:17-jdk AS build
 WORKDIR /app
-COPY gradlew .
+
+COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
-COPY build.gradle settings.gradle ./
-RUN chmod +x gradlew && ./gradlew dependencies --no-daemon
+RUN chmod +x gradlew && ./gradlew dependencies --no-daemon > /dev/null
+
 COPY src ./src
-RUN ./gradlew bootJar --no-daemon
+RUN ./gradlew bootJar -x test --no-daemon
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
+RUN groupadd --system app && useradd --system --gid app app
 COPY --from=build /app/build/libs/*.jar app.jar
-EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+USER app
+
+EXPOSE 8088
+ENV JAVA_OPTS=""
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

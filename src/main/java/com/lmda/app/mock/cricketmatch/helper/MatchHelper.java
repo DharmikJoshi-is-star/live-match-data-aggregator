@@ -15,6 +15,13 @@ public class MatchHelper {
   private static List<Integer> wicketDecider =
       new ArrayList<>(List.of(0, 2, 4, 6, 8, 10, 3, 12, 14, 16));
 
+  private static Random randomAbandonDecider = new Random();
+
+  // roughly 1 match in 3 gets abandoned (5 over match = ~60 balls)
+  public static boolean isMatchAbandoned() {
+    return randomAbandonDecider.nextInt(180) == 0;
+  }
+
   public static Integer generateRuns() {
     return runDecider.get(randomRunDecider.nextInt(runDecider.size()));
   }

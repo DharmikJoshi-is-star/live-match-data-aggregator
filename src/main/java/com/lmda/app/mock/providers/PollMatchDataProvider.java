@@ -34,7 +34,7 @@ public class PollMatchDataProvider extends MatchDataProvider {
     sequence += 1;
     Instant now = Instant.now();
     String ballId =
-        ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
+        ProviderDataHelper.generateBallId(cricketMatch);
     MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, 1, cricketMatch, now);
     MatchCommentaryDto matchCommentaryDto =
         MatchCommentaryDto.from(ballId, sequence, 1, cricketMatch, now);

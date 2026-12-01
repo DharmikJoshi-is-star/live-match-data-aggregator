@@ -19,7 +19,9 @@ public class Match {
   @Column(unique = true, nullable = false)
   private String name;
 
-  @Setter private MatchStatus status;
+  @Setter
+  @Enumerated(EnumType.STRING)
+  private MatchStatus status;
 
   @Column(name = "primary_provider")
   private String primaryProvider;

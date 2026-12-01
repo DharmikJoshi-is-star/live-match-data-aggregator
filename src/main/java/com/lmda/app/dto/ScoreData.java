@@ -27,7 +27,7 @@ public record ScoreData(
           .runs(providerSnapshot.getRuns())
           .wickets(providerSnapshot.getWickets())
           .overs(providerSnapshot.getOvers())
-          .source(providerSnapshot.getSource())
+          .source(providerSnapshot.getId().getProvider())
           .updatedAt(providerSnapshot.getReceivedAt());
     }
 

@@ -4,6 +4,7 @@ import com.lmda.app.common.dto.PollDataDto;
 import java.net.URI;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -12,8 +13,9 @@ import org.springframework.web.client.RestClient;
 @Slf4j
 public class ProviderBAPIIntegration {
 
-  private final String pollProviderBaseUrl =
-      "http://localhost:8088/data-aggregator/provider/matches";
+  @Value("${provider-b.base-url:http://localhost:8088/data-aggregator/provider/matches}")
+  private String pollProviderBaseUrl;
+
   private final String getSnapshotEndPoint = "/%s/score";
   private final String getCommentaryEndPoint = "/%s/commentary";
 

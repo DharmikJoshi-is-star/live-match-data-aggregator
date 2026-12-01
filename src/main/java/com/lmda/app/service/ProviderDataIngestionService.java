@@ -2,11 +2,13 @@ package com.lmda.app.service;
 
 import com.lmda.app.common.dto.PollDataDto;
 import com.lmda.app.common.dto.PushDataDto;
+import com.lmda.app.constants.ProviderRespStatus;
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
 import com.lmda.app.model.Commentary;
 import com.lmda.app.model.ProviderSnapshot;
 import com.lmda.app.repository.CommentaryDAO;
 import com.lmda.app.repository.ProviderSnapshotRepository;
+import com.lmda.app.repository.WebhookDeliveryRepository;
 import com.lmda.app.util.ModelDataMapper;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
@@ -27,24 +29,36 @@ public class ProviderDataIngestionService {
   private MatchService matchService;
   private ProviderSnapshotRepository providerSnapshotRepository;
   private CommentaryDAO commentaryDAO;
+  private WebhookDeliveryRepository webhookDeliveryRepository;
 
   @Transactional
-  public void ingestFromPushProvider(@NotNull PushDataDto pushDataDto) {
+  public ProviderRespStatus ingestFromPushProvider(@NotNull PushDataDto pushDataDto) {
+
+    if (webhookDeliveryRepository.insertIfAbsent(
+            pushDataDto.getProvider(), pushDataDto.getDeliveryId())
+        == 0) {
+      log.info(
+          "Duplicate delivery {} from {} ignored",
+          pushDataDto.getDeliveryId(),
+          pushDataDto.getProvider());
+      return ProviderRespStatus.DUPLICATE;
+    }
 
     com.lmda.app.model.Match match = matchService.resolveMatchByPushProvider(pushDataDto);
 
-    // To sync Match.status with Provider match status
     pushDataDto
         .getSnapshotOpt()
         .ifPresent(
-            snapshotDto -> updateMatchStatusToProviderMatchStatus(match, snapshotDto.getStatus()));
-
-    pushDataDto
-        .getSnapshotOpt()
-        .ifPresent(
-            snapshot ->
-                insertOrUpdateSnapshot(
-                    ModelDataMapper.convertToProviderSnapshot(match.getId(), pushDataDto)));
+            snapshotDto -> {
+              boolean applied =
+                  insertOrUpdateSnapshot(
+                      ModelDataMapper.convertToProviderSnapshot(match.getId(), pushDataDto));
+              // To sync Match.status with Provider match status (only for a snapshot we kept)
+              if (applied) {
+                updateMatchStatusToProviderMatchStatus(
+                    match, pushDataDto.getProvider(), snapshotDto.getStatus());
+              }
+            });
 
     pushDataDto
         .getCommentaryOpt()
@@ -52,6 +66,8 @@ public class ProviderDataIngestionService {
             commentary ->
                 insertOrUpdateCommentaries(
                     List.of(ModelDataMapper.convertToCommentary(match.getId(), pushDataDto))));
+
+    return ProviderRespStatus.ACKNOWLEDGED;
   }
 
   @Transactional
@@ -59,18 +75,19 @@ public class ProviderDataIngestionService {
 
     com.lmda.app.model.Match match = matchService.resolveMatchByPollProvider(pollDataDto);
 
-    // To sync Match.status with Provider match status
     pollDataDto
         .getSnapshotOpt()
         .ifPresent(
-            snapshotDto -> updateMatchStatusToProviderMatchStatus(match, snapshotDto.getStatus()));
-
-    pollDataDto
-        .getSnapshotOpt()
-        .ifPresent(
-            snapshotDto ->
-                insertOrUpdateSnapshot(
-                    ModelDataMapper.convertToProviderSnapshot(match.getId(), pollDataDto)));
+            snapshotDto -> {
+              boolean applied =
+                  insertOrUpdateSnapshot(
+                      ModelDataMapper.convertToProviderSnapshot(match.getId(), pollDataDto));
+              // To sync Match.status with Provider match status (only for a snapshot we kept)
+              if (applied) {
+                updateMatchStatusToProviderMatchStatus(
+                    match, pollDataDto.getProvider(), snapshotDto.getStatus());
+              }
+            });
 
     pollDataDto
         .getCommentariesOpt()
@@ -80,12 +97,13 @@ public class ProviderDataIngestionService {
                     ModelDataMapper.convertToCommentaries(match.getId(), pollDataDto)));
   }
 
-  private void insertOrUpdateSnapshot(ProviderSnapshot providerSnapshot) {
+  private boolean insertOrUpdateSnapshot(ProviderSnapshot providerSnapshot) {
     int isUpdated = providerSnapshotRepository.updateIfNewValue(providerSnapshot);
     log.info(
         "{} the snapshot received by provider {}",
-        isUpdated == 1 ? "Updating" : "Inserting",
+        isUpdated == 1 ? "Applied" : "Ignored (not newer)",
         OM.writeValueAsString(providerSnapshot));
+    return isUpdated == 1;
   }
 
   private void insertOrUpdateCommentaries(List<Commentary> commentaries) {
@@ -95,7 +113,11 @@ public class ProviderDataIngestionService {
   }
 
   public void updateMatchStatusToProviderMatchStatus(
-      com.lmda.app.model.Match match, MatchStatus providerMatchStatus) {
+      com.lmda.app.model.Match match, String provider, MatchStatus providerMatchStatus) {
+    // only the provider clients are served from decides the match status
+    if (!provider.equals(matchService.getServedProvider(match))) {
+      return;
+    }
     if (!providerMatchStatus.equals(match.getStatus())) {
       match.setStatus(providerMatchStatus);
       matchService.save(match);

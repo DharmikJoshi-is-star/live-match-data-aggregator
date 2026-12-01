@@ -59,8 +59,8 @@ public class MatchService {
         CommentaryDetails.builder().matchId(matchId);
 
     if (provider == null) {
-      String providerName =
-          Provider.getPrimaryProvider().orElse(Provider.getSecondaryProvider()).getName();
+      // same provider as the score: primary, falling back to secondary
+      String providerName = getServedProvider(match);
       commentaries =
           commentaryRepository.getCommentaries(
               matchId, providerName, limit, null != direction ? direction.name() : "ASC");
@@ -80,16 +80,10 @@ public class MatchService {
     return commentaryDetailsBuilder.build();
   }
 
-  public List<Match> getMatchByStatus(MatchStatus status) {
-    return matchRepository.findAllByStatus(status);
-  }
-
-  public List<ProviderMatchMap> findAllByMatchId(List<Long> matchIds) {
-    return providerMatchMapRepository.findByMatchIdIn(matchIds);
-  }
-
-  public List<ProviderMatchMap> findAllByMatchIdAndId_Provider(List<Long> matchIds, Provider provider){
-      return providerMatchMapRepository.findAllByMatchIdInAndId_Provider(matchIds, provider.getName());
+  public List<ProviderMatchMap> findAllByMatchIdAndId_Provider(
+      List<Long> matchIds, Provider provider) {
+    return providerMatchMapRepository.findAllByMatchIdInAndId_Provider(
+        matchIds, provider.getName());
   }
 
   public void save(Match match) {
@@ -153,19 +147,21 @@ public class MatchService {
 
   private Match getOrCreateMatch(@NotBlank String team1, @NotBlank String team2) {
     String matchName = generateMatchName(team1, team2);
-    return matchRepository
-        .findByNameAndStatus(matchName, MatchStatus.LIVE)
-        .orElseGet(() -> createMatch(team1, team2));
+    // name is unique, so look it up whatever the status is (scheduled, innings break...)
+    return matchRepository.findByName(matchName).orElseGet(() -> createMatch(matchName));
   }
 
-  private Match createMatch(String team1, String team2) {
-    return matchRepository.save(
-        Match.builder()
-            .name(generateMatchName(team1, team2))
-            .status(MatchStatus.LIVE)
-            .primaryProvider(
-                Provider.getPrimaryProvider().orElse(Provider.getSecondaryProvider()).getName())
-            .build());
+  private Match createMatch(String matchName) {
+    // DB decides the winner if two requests create the same match together, so no lock needed
+    int created =
+        matchRepository.insertIfAbsent(
+            matchName,
+            MatchStatus.SCHEDULED.name(),
+            Provider.getPrimaryProvider().orElse(Provider.getSecondaryProvider()).getName());
+    if (created == 0) {
+      log.info("Match {} was created by another request, reusing it", matchName);
+    }
+    return matchRepository.findByName(matchName).orElseThrow();
   }
 
   private String generateMatchName(String team1, String team2) {
@@ -174,8 +170,19 @@ public class MatchService {
 
   private ProviderSnapshot getSnapshot(Match match, Provider provider) {
     return null == provider
-        ? getPrimarySnapshot(match).orElse(getSecondarySnapshot(match).orElse(null))
+        ? getPrimarySnapshot(match).or(() -> getSecondarySnapshot(match)).orElse(null)
         : getSnapshotByProvider(match, provider).orElse(null);
+  }
+
+  public String getServedProvider(Match match) {
+    return getPrimarySnapshot(match).isPresent()
+        ? match.getPrimaryProvider()
+        : Provider.getSecondaryProvider().getName();
+  }
+
+  public List<Match> getActiveMatches() {
+    return matchRepository.findAllByStatusIn(
+        List.of(MatchStatus.SCHEDULED, MatchStatus.LIVE, MatchStatus.INNINGS_BREAK));
   }
 
   private Optional<ProviderSnapshot> getPrimarySnapshot(Match match) {

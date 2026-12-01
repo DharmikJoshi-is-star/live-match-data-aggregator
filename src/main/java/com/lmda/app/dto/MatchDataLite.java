@@ -24,6 +24,7 @@ public record MatchDataLite(
             .status(match.getStatus().name());
 
     if (Objects.nonNull(snapshot)) {
+      matchDataLiteBuilder.status(snapshot.getStatus()).source(snapshot.getId().getProvider());
       matchDataLiteBuilder.scoreDataLite(
           ScoreDataLite.builder()
               .runs(snapshot.getRuns())

@@ -1,5 +1,7 @@
 package com.lmda.app.mock.providers.helper;
 
+import com.lmda.app.mock.cricketmatch.CricketMatch;
+import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -19,5 +21,13 @@ public class ProviderDataHelper {
 
   public static String generateBallId(Integer innings, Float overs) {
     return String.format("inn%s-%.1f", innings, overs);
+  }
+
+  public static String generateBallId(CricketMatch cricketMatch) {
+    if (MatchStatus.LIVE.equals(cricketMatch.getStatus())) {
+      return generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
+    }
+    return String.format(
+        "inn%s-%s", cricketMatch.getInnings(), cricketMatch.getStatus().name().toLowerCase());
   }
 }

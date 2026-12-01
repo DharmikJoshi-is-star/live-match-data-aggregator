@@ -1,6 +1,6 @@
 package com.lmda.app.mock.cricketmatch;
 
-import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
+import com.lmda.app.mock.cricketmatch.helper.MatchHelper;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
@@ -10,11 +10,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Service
 @AllArgsConstructor
+@ConditionalOnProperty(name = "mock.generator.enabled", havingValue = "true", matchIfMissing = true)
 public class LiveCricketMatchBroadcast implements ApplicationRunner {
 
   private final Float maxOvers;
@@ -70,7 +72,12 @@ public class LiveCricketMatchBroadcast implements ApplicationRunner {
     cricketMatch.start();
     publishLiveCricketMatchUpdates(cricketMatch);
 
-    while (!MatchStatus.FINISH.equals(cricketMatch.getStatus())) {
+    while (!cricketMatch.isMatchOver()) {
+      if (MatchHelper.isMatchAbandoned()) {
+        cricketMatch.abandon();
+        publishLiveCricketMatchUpdates(cricketMatch);
+        break;
+      }
       cricketMatch.nextBall();
       cricketMatch.newCommentary();
       publishLiveCricketMatchUpdates(cricketMatch);

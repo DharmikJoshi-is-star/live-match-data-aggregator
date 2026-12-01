@@ -14,7 +14,7 @@ public class MatchCommentaryDto {
   private Integer sequence;
   private Integer revision;
   private Integer innings;
-  private Float over;
+  private Integer over;
   private Integer ball;
   private String text;
 
@@ -32,7 +32,7 @@ public class MatchCommentaryDto {
         sequence,
         revision,
         cricketMatch.getInnings(),
-        cricketMatch.getCurrentOver(),
+        cricketMatch.getCompletedOvers(),
         cricketMatch.getCurrentBall(),
         cricketMatch.getLiveCommentaryText(),
         occurredAt);
