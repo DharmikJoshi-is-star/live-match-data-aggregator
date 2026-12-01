@@ -7,8 +7,6 @@ This app takes live cricket match data from two providers and gives one score an
 
 Both providers are mocks and they run inside the same Spring Boot app. When app starts, mock generates 4 cricket matches (one after another) and both providers send that data to the aggregator. Aggregator stores everything in Postgres and client APIs read from there.
 
-For design details check `DESIGN.md`.
-
 ## Tech used
 
 - Java 17
@@ -94,6 +92,61 @@ Tests which are there
 - two providers creating same match at same time
 
 Note: on my machine I use Rancher Desktop, its docker socket is in `~/.rd/docker.sock` so I have added a small check in `build.gradle` for it. On other machines it is skipped and nothing extra is needed.
+
+## Verify it works
+
+1. Start everything
+
+```bash
+docker compose up --build
+```
+
+Wait till you see `Started LiveMatchDataAggregatorApplication` in the logs. Mock starts sending match data automatically.
+
+2. Check app is up
+
+```bash
+curl http://localhost:8088/data-aggregator/actuator/health
+```
+
+You should get `{"status":"UP"}`
+
+3. Get the matches (wait ~30 seconds after start so some balls are bowled)
+
+```bash
+curl http://localhost:8088/data-aggregator/matches
+```
+
+You should see a match with status and score. Note the `id` of the match.
+
+4. Check score and commentary (use the id from step 3, below I used 1)
+
+```bash
+curl http://localhost:8088/data-aggregator/matches/1/score
+curl http://localhost:8088/data-aggregator/matches/1/commentary
+```
+
+Call them again after few seconds, runs and overs go up and new balls are added in sequence order. `source` tells which provider data you are seeing.
+
+5. Check provider B data is also stored
+
+```bash
+curl "http://localhost:8088/data-aggregator/matches/1/score?provider=PROVIDER_B"
+```
+
+Provider B is polled every 10 seconds, so its score can be a little behind provider A.
+
+6. Try a duplicate webhook
+
+Send the sample webhook from [Provider A webhook](#provider-a-webhook-called-by-mock-provider-a) section two times. First response is `{"status":"acknowledged"}` and second is `{"status":"duplicate"}`.
+
+7. Run the tests
+
+```bash
+./gradlew test
+```
+
+All tests should pass. They cover the assignment scenarios (duplicates, late and older data, corrections, stale poll, provider error, restart).
 
 ## Client APIs
 
@@ -230,3 +283,33 @@ repository            DB queries (upsert queries are here)
 model                 DB entities
 mock                  mock match generator, provider A and provider B
 ```
+
+## Assumptions
+
+- App runs as a single instance.
+- Provider A is the primary provider.
+- Only the latest snapshot per provider is kept, there is no history of old snapshots.
+- Provider B full commentary list is polled every time, there is no cursor. On client side `lastN` option is given to fetch only the recent commentaries.
+- Provider B matches are found from its match list endpoint (`GET /provider/matches`), so match ids are not kept constant and app stays dynamic.
+
+## Key design decisions
+
+- Conditional upserts (`INSERT ... ON CONFLICT ... WHERE`) are used to insert/update snapshot, commentary and match. So the DB itself makes sure only a newer sequence / revision is saved.
+- This avoids calling DB twice (first get and then insert/update) and it also handles the race condition when both providers or retries write at the same time.
+- Duplicate push events are checked with `deliveryId` in the same transaction as the data update.
+- Webhook response is sent only after data is committed in DB, so provider retry is always safe.
+- Precedence: primary provider data is returned, if primary has no data yet then secondary. Score, commentary and status always come from the same provider.
+
+## TODO
+
+### To run this app on multiple instances
+
+- Provider B poller should run with ShedLock or a flag in cache, so multiple instances don't poll the same match at the same time.
+- Provider-to-match mapping should use `INSERT ... ON CONFLICT` instead of `save()` to avoid race condition.
+- Use caching for snapshot and match details. Cache can be updated after the DB update and every GET call from client side uses the same cache value.
+
+### For high number of matches
+
+- Use Kafka to store the incoming provider events in a queue (partition by match id so events of one match stay in order).
+- Distribute the polling work, assign N matches to each instance. Use cache to find if a match is already being polled by other instance and keep a lock until the poll is completed. Maintain last polling time for each match so the time period between polls is maintained.
+- Use SSE events to keep sending updates to the clients (UI) instead of clients calling the REST APIs again and again.
