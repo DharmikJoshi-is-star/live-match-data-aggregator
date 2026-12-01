@@ -40,7 +40,13 @@ public class ProviderBPollDataJob {
 
   private void pollProviderBData(String providerMatchId) {
     PollDataDto snapshotPollData = providerBAPIIntegration.getSnapshot(providerMatchId);
-    PollDataDto commentaryPollData = providerBAPIIntegration.getCommentaryItems(providerMatchId);
+
+    // TODO cache the last commentary timestamp and only poll for new commentary items after that
+    // timestamp
+    Instant lastCommentaryAt = Instant.now();
+
+    PollDataDto commentaryPollData =
+        providerBAPIIntegration.getCommentaryItems(providerMatchId, lastCommentaryAt);
 
     if (snapshotPollData != null) {
       providerDataIngestionService.ingestFromPollProvider(snapshotPollData);

@@ -10,7 +10,13 @@ import com.lmda.app.repository.CommentaryRepository;
 import com.lmda.app.repository.MatchRepository;
 import com.lmda.app.repository.ProviderMatchMapRepository;
 import com.lmda.app.repository.ProviderSnapshotRepository;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +32,7 @@ public class MatchService {
   private CommentaryRepository commentaryRepository;
 
   public List<MatchDataLite> getMatchDataLite() {
-    List<Match> matches = getMatchByStatus(MatchStatus.LIVE);
+    List<Match> matches = matchRepository.findAllByStatus(MatchStatus.LIVE);
 
     List<MatchDataLite> matchDataLites = new ArrayList<>();
 
@@ -208,128 +214,89 @@ public class MatchService {
     return matchRepository.findAllByStatus(status);
   }
 
-  public Optional<Match> getMatchByNameAndStatus(String name, MatchStatus status) {
-    return matchRepository.findByNameAndStatus(name, status);
-  }
-
   public List<ProviderMatchMap> findAllByMatchId(List<Long> matchIds) {
     return providerMatchMapRepository.findByMatchIdIn(matchIds);
-  }
-
-  public Optional<ProviderMatchMap> isProviderMatchIdExists(
-      String provider, String providerMatchId) {
-    return providerMatchMapRepository.findById(
-        ProviderMatchMapId.builder().provider(provider).providerMatchId(providerMatchId).build());
-  }
-
-  public Optional<ProviderMatchMap> isProviderMatchIdExists(ProviderMatchMapId providerMatchMapId) {
-    return providerMatchMapRepository.findById(providerMatchMapId);
-  }
-
-  public synchronized Long getOrCreateMatch(PollDataDto pollDataDto) {
-
-    ProviderMatchMapId providerMatchMapId =
-        ProviderMatchMapId.builder()
-            .provider(pollDataDto.getProvider())
-            .providerMatchId(pollDataDto.getProviderMatchId())
-            .build();
-    Optional<ProviderMatchMap> providerMatchMapOpt =
-        providerMatchMapRepository.findById(providerMatchMapId);
-
-    if (providerMatchMapOpt.isPresent()) {
-      return providerMatchMapOpt.get().getMatchId();
-    }
-
-    log.info(
-        "No Mapping found with provider: {} and providerMatchId: {}",
-        pollDataDto.getProvider(),
-        pollDataDto.getProviderMatchId());
-
-    Optional<Match> matchOpt =
-        getMatchByNameAndStatus(
-            pollDataDto.getTeam1() + "Vs" + pollDataDto.getTeam2(), MatchStatus.LIVE);
-
-    Long matchId = null;
-    if (matchOpt.isEmpty()) {
-      matchId =
-          createMatch(
-              pollDataDto.getTeam1(),
-              pollDataDto.getTeam2(),
-              pollDataDto.getProvider(),
-              pollDataDto.getProviderMatchId());
-      log.info(
-          "New Match created {} vs {} by provider: {} and providerMatchId {}",
-          pollDataDto.getTeam1(),
-          pollDataDto.getTeam2(),
-          pollDataDto.getProvider(),
-          pollDataDto.getProviderMatchId());
-    } else {
-      matchId = matchOpt.get().getId();
-    }
-
-    ProviderMatchMap providerMatchMap = new ProviderMatchMap(providerMatchMapId, matchId);
-    providerMatchMapRepository.save(providerMatchMap);
-
-    return matchId;
-  }
-
-  public Long getOrCreateMatch(PushDataDto pus) {
-
-    ProviderMatchMapId providerMatchMapId =
-        ProviderMatchMapId.builder()
-            .provider(pus.getProvider())
-            .providerMatchId(pus.getProviderMatchId())
-            .build();
-    Optional<ProviderMatchMap> providerMatchMapOpt =
-        providerMatchMapRepository.findById(providerMatchMapId);
-
-    if (providerMatchMapOpt.isPresent()) {
-      return providerMatchMapOpt.get().getMatchId();
-    }
-
-    log.info(
-        "No Mapping found with provider: {} and providerMatchId: {}",
-        pus.getProvider(),
-        pus.getProviderMatchId());
-
-    Optional<Match> matchOpt =
-        getMatchByNameAndStatus(pus.getTeam1() + "Vs" + pus.getTeam2(), MatchStatus.LIVE);
-
-    Long matchId = null;
-    if (matchOpt.isEmpty()) {
-      matchId =
-          createMatch(pus.getTeam1(), pus.getTeam2(), pus.getProvider(), pus.getProviderMatchId());
-      log.info(
-          "New Match created {} vs {} by provider: {} and providerMatchId {}",
-          pus.getTeam1(),
-          pus.getTeam2(),
-          pus.getProvider(),
-          pus.getProviderMatchId());
-    }
-
-    ProviderMatchMap providerMatchMap = new ProviderMatchMap(providerMatchMapId, matchId);
-    providerMatchMapRepository.save(providerMatchMap);
-
-    return matchId;
-  }
-
-  public synchronized Long createMatch(
-      String team1, String team2, String provider, String providerMatchId) {
-    Match match =
-        new Match(
-            null,
-            team1 + "Vs" + team2,
-            MatchStatus.LIVE,
-            Provider.getPrimaryProvider().orElse(null).getName());
-    match = matchRepository.save(match);
-    return match.getId();
-  }
-
-  public Match getMatchById(Long matchId) {
-    return matchRepository.findById(matchId).orElse(null);
   }
 
   public void save(Match match) {
     matchRepository.save(match);
   }
+
+  public Match resolveMatchByPushProvider(PushDataDto dto) {
+    return resolveMatchIdByProvider(
+        dto.getProvider(), dto.getProviderMatchId(), dto.getTeam1(), dto.getTeam2());
+  }
+
+  public Match resolveMatchByPollProvider(PollDataDto dto) {
+    return resolveMatchIdByProvider(
+        dto.getProvider(), dto.getProviderMatchId(), dto.getTeam1(), dto.getTeam2());
+  }
+
+  private Match resolveMatchIdByProvider(
+      String providerName, String providerMatchId, String team1, String team2) {
+    Provider provider = Provider.getByName(providerName);
+
+    Optional<ProviderMatchMap> providerMatchMapOptional =
+        getProviderMatchMap(provider, providerMatchId);
+
+    AtomicReference<Match> matchAtomic = new AtomicReference<>();
+
+    ProviderMatchMap matchMap =
+        providerMatchMapOptional.orElseGet(
+            () -> {
+              matchAtomic.set(getOrCreateMatch(team1, team2));
+              return mapDataProviderToMatch(matchAtomic.get(), provider, providerMatchId);
+            });
+
+    if (Objects.isNull(matchAtomic.get())) {
+      matchAtomic.set(getMatchById(matchMap.getMatchId()));
+    }
+
+    return matchAtomic.get();
+  }
+
+  private Optional<ProviderMatchMap> getProviderMatchMap(
+      @NotBlank Provider provider, @NotBlank String providerMatchId) {
+    return providerMatchMapRepository.findById(
+        new ProviderMatchMapId(provider.name(), providerMatchId));
+  }
+
+  private ProviderMatchMap mapDataProviderToMatch(
+      @NotNull Match match, @NotBlank Provider provider, @NotBlank String providerMatchId) {
+    return providerMatchMapRepository.save(
+        new ProviderMatchMap(
+            new ProviderMatchMapId(provider.name(), providerMatchId), match.getId()));
+  }
+
+  public Match getMatchById(Long matchId) {
+    return matchRepository
+        .findById(matchId)
+        .orElseThrow(
+            () ->
+                new RuntimeException(
+                    String.format("Unknow match id %s used to fetch the match", matchId)));
+  }
+
+  private Match getOrCreateMatch(@NotBlank String team1, @NotBlank String team2) {
+    String matchName = generateMatchName(team1, team2);
+    return matchRepository
+        .findByNameAndStatus(matchName, MatchStatus.LIVE)
+        .orElse(createMatch(team1, team2));
+  }
+
+  private Match createMatch(String team1, String team2) {
+    return matchRepository.save(
+        Match.builder()
+            .name(generateMatchName(team1, team2))
+            .status(MatchStatus.LIVE)
+            .primaryProvider(
+                Provider.getPrimaryProvider().orElse(Provider.getSecondaryProvider()).getName())
+            .build());
+  }
+
+  private String generateMatchName(String team1, String team2) {
+    return team1 + " Vs " + team2 + " " + Instant.now().atZone(ZoneId.systemDefault()).getYear();
+  }
+
+  public void updateMatchStatusToFinishIfNotAlreadyDone() {}
 }

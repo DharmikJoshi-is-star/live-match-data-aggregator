@@ -1,6 +1,7 @@
 package com.lmda.app.common.dto;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
@@ -30,5 +31,13 @@ public class PollDataDto implements Cloneable {
     } catch (CloneNotSupportedException e) {
       throw new AssertionError(e);
     }
+  }
+
+  public Optional<MatchSnapshotDto> getSnapshotOpt() {
+    return snapshot != null ? Optional.of(this.snapshot) : Optional.empty();
+  }
+
+  public Optional<List<MatchCommentaryDto>> getCommentariesOpt() {
+    return snapshot != null ? Optional.of(this.items) : Optional.empty();
   }
 }

@@ -37,7 +37,7 @@ public class CricketMatch implements Cloneable {
   }
 
   public void scheduled() {
-    status = MatchStatus.SCHEDULED;
+    status = MatchStatus.LIVE;
     liveCommentaryText =
         String.format(
             "%s over match id %s is scheduled between %s vs %s", totalOvers, id, team1, team2);
@@ -112,8 +112,8 @@ public class CricketMatch implements Cloneable {
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CricketMatch.class);
 
   public void printLiveUpdate() {
-    if (this.status == MatchStatus.SCHEDULED) {
-      log.info(" Status: {} | {}", MatchStatus.SCHEDULED, this.getLiveCommentaryText());
+    if (this.status == MatchStatus.LIVE) {
+      log.info(" Status: {} | {}", MatchStatus.LIVE, this.getLiveCommentaryText());
     } else {
       log.info(
           "[{}] Innings {} | Status: {} | Score: {}/{} | Overs: {}.{} | Runs this ball: {} | {}",

@@ -1,6 +1,8 @@
 package com.lmda.app.common.dto;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,5 +28,13 @@ public class PushDataDto implements Cloneable {
     } catch (CloneNotSupportedException e) {
       throw new AssertionError(e);
     }
+  }
+
+  public Optional<MatchSnapshotDto> getSnapshotOpt() {
+    return snapshot != null ? Optional.of(this.snapshot) : Optional.empty();
+  }
+
+  public Optional<MatchCommentaryDto> getCommentaryOpt() {
+    return snapshot != null ? Optional.of(this.commentary) : Optional.empty();
   }
 }

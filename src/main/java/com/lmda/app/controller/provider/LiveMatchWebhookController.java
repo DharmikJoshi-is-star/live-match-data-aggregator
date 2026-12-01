@@ -15,8 +15,7 @@ public class LiveMatchWebhookController {
   @Autowired private ProviderDataIngestionService providerDataIngestionService;
 
   @PostMapping("/live-match-data")
-  public ResponseEntity<Void> receiveLiveMatchData(@RequestBody PushDataDto pushDataDto) {
-    // Handle the incoming live match data here
+  public ResponseEntity<?> receiveLiveMatchData(@RequestBody PushDataDto pushDataDto) {
     log.info("Webhook received from provider A: {}", pushDataDto);
     providerDataIngestionService.ingestFromPushProvider(pushDataDto);
     return ResponseEntity.ok().build();

@@ -1,5 +1,6 @@
 package com.lmda.app.constants;
 
+import java.util.Arrays;
 import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -23,12 +24,19 @@ public enum Provider {
     return Optional.empty();
   }
 
-  public static Provider getFirstNonPrimaryProvider() {
+  public static Provider getSecondaryProvider() {
     for (Provider provider : Provider.values()) {
       if (!provider.isPrimary()) {
         return provider;
       }
     }
-    return null;
+    return PROVIDER_A;
+  }
+
+  public static Provider getByName(String providerName) {
+    return Arrays.stream(Provider.values())
+        .filter(provider -> provider.name.equalsIgnoreCase(providerName))
+        .findFirst()
+        .orElseThrow(() -> new RuntimeException("Unknow provider name: " + providerName));
   }
 }

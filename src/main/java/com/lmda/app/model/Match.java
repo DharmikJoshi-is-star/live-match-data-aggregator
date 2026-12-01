@@ -2,22 +2,21 @@ package com.lmda.app.model;
 
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 @Entity
 @Table(name = "matches")
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class Match {
 
-  @GeneratedValue(strategy = GenerationType.AUTO)
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Id
   private Long id;
 
+  @Column(unique = true, nullable = false)
   private String name;
 
   @Setter private MatchStatus status;
