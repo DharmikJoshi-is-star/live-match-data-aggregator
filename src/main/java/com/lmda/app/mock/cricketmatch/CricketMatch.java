@@ -57,6 +57,9 @@ public class CricketMatch implements Cloneable {
 
   public void nextBall() {
     instant = Instant.now();
+    if (status == MatchStatus.INNINGS_BREAK) {
+      status = MatchStatus.LIVE;
+    }
     currentBall += 1;
 
     if (currentBall == 6) {
@@ -87,10 +90,11 @@ public class CricketMatch implements Cloneable {
         totalRuns = 0;
         wickets = 0;
         runOnCurrentBall = 0;
-        liveCommentaryText = Commentary.SECOND_INNINGS_BEGIN;
+        status = MatchStatus.INNINGS_BREAK;
+        liveCommentaryText = String.format(Commentary.INNINGS_BREAK, secondInningsTarget + 1);
         isWicket = false;
       } else {
-        status = MatchStatus.FINISH;
+        status = MatchStatus.COMPLETED;
         liveCommentaryText = Commentary.MATCH_FINISH;
         if (totalRuns > secondInningsTarget) {
           liveCommentaryText += " " + Commentary.SECOND_INNINGS_WINS;
@@ -105,6 +109,16 @@ public class CricketMatch implements Cloneable {
     return false;
   }
 
+  public void abandon() {
+    status = MatchStatus.ABANDONED;
+    liveCommentaryText = Commentary.MATCH_ABANDONED;
+    isWicket = false;
+  }
+
+  public boolean isMatchOver() {
+    return status == MatchStatus.COMPLETED || status == MatchStatus.ABANDONED;
+  }
+
   public void newCommentary() {
     liveCommentaryText = MatchHelper.commentaryText(runOnCurrentBall, isWicket);
   }
@@ -112,8 +126,8 @@ public class CricketMatch implements Cloneable {
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CricketMatch.class);
 
   public void printLiveUpdate() {
-    if (this.status == MatchStatus.SCHEDULED) {
-      log.info(" Status: {} | {}", MatchStatus.SCHEDULED, this.getLiveCommentaryText());
+    if (this.status == MatchStatus.LIVE) {
+      log.info(" Status: {} | {}", MatchStatus.LIVE, this.getLiveCommentaryText());
     } else {
       log.info(
           "[{}] Innings {} | Status: {} | Score: {}/{} | Overs: {}.{} | Runs this ball: {} | {}",

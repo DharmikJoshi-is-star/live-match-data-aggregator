@@ -20,6 +20,7 @@ public class PushMatchDataProvider extends MatchDataProvider {
 
   protected List<PushDataDto> delay = new ArrayList<>();
   protected List<PushDataDto> revisions = new ArrayList<>();
+  protected List<PushDataDto> duplicate = new ArrayList<>();
 
   @Autowired
   public PushMatchDataProvider(MatchUpdatesToDataAggregator matchUpdatesToDataAggregator) {
@@ -33,7 +34,7 @@ public class PushMatchDataProvider extends MatchDataProvider {
     sequence += 1;
     Instant now = Instant.now();
     String ballId =
-        ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
+        ProviderDataHelper.generateBallId(cricketMatch);
     MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, 1, cricketMatch, null);
     MatchCommentaryDto matchCommentaryDto =
         MatchCommentaryDto.from(ballId, sequence, 1, cricketMatch, null);
@@ -62,15 +63,19 @@ public class PushMatchDataProvider extends MatchDataProvider {
         // Revision the data
 
         PushDataDto revision = pushDataDto.clone();
-        revision.getSnapshot().setRevision(revision.getSnapshot().getRevision() + 1);
 
         if (RevisionType.SNAPSHOT.equals(revisionType)) {
           // Reducing 1 run from snapshot to correct later in revision
           pushDataDto.getSnapshot().setRuns(pushDataDto.getSnapshot().getRuns() - 1);
+          revision.getSnapshot().setRevision(2);
           revision.setCommentary(null);
         } else {
-          pushDataDto.getCommentary().setText("Revision: " + pushDataDto.getCommentary().getText());
+          duplicate.add(pushDataDto.clone());
+          pushDataDto
+              .getCommentary()
+              .setText("Revision commentary 123: " + pushDataDto.getCommentary().getText());
           revision.setSnapshot(null);
+          revision.getCommentary().setRevision(2);
         }
         triggerRevision = !triggerRevision;
         revisionType = revisionType.toggle();
@@ -93,6 +98,11 @@ public class PushMatchDataProvider extends MatchDataProvider {
     if (triggerRevision) {
       // Update the deliveryId before to current one
       // fetch from revision and trigger
+
+      if (!duplicate.isEmpty()) {
+        duplicate.forEach(matchUpdatesToDataAggregator::triggerWebhook);
+        duplicate = new ArrayList<>();
+      }
 
       if (!revisions.isEmpty()) {
         revisions.forEach(

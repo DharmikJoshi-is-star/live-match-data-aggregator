@@ -1,6 +1,5 @@
 package com.lmda.app.util;
 
-import com.lmda.app.common.dto.MatchCommentaryDto;
 import com.lmda.app.common.dto.PollDataDto;
 import com.lmda.app.common.dto.PushDataDto;
 import com.lmda.app.model.Commentary;
@@ -17,7 +16,7 @@ public class ModelDataMapper {
     return ProviderSnapshot.builder()
         .id(SnapshotId.builder().matchId(matchId).provider(pushDataDto.getProvider()).build())
         .runs(pushDataDto.getSnapshot().getRuns())
-        .overs(String.format("%.1f", pushDataDto.getSnapshot().getOvers()))
+        .overs(pushDataDto.getSnapshot().getOvers())
         .innings(pushDataDto.getSnapshot().getInnings())
         .status(pushDataDto.getSnapshot().getStatus().name())
         .receivedAt(Instant.now())
@@ -25,6 +24,7 @@ public class ModelDataMapper {
         .providerTimestamp(pushDataDto.getSnapshot().getAsOf())
         .revision(pushDataDto.getSnapshot().getRevision())
         .sequence(pushDataDto.getSnapshot().getSequence())
+        .source(pushDataDto.getProvider())
         .build();
   }
 
@@ -32,7 +32,7 @@ public class ModelDataMapper {
     return ProviderSnapshot.builder()
         .id(SnapshotId.builder().matchId(matchId).provider(pollDataDto.getProvider()).build())
         .runs(pollDataDto.getSnapshot().getRuns())
-        .overs(String.format("%.1f", pollDataDto.getSnapshot().getOvers()))
+        .overs(pollDataDto.getSnapshot().getOvers())
         .innings(pollDataDto.getSnapshot().getInnings())
         .status(pollDataDto.getSnapshot().getStatus().name())
         .receivedAt(Instant.now())
@@ -40,6 +40,7 @@ public class ModelDataMapper {
         .providerTimestamp(pollDataDto.getSnapshot().getAsOf())
         .revision(pollDataDto.getSnapshot().getRevision())
         .sequence(pollDataDto.getSnapshot().getSequence())
+        .source(pollDataDto.getProvider())
         .build();
   }
 
@@ -53,7 +54,7 @@ public class ModelDataMapper {
                 .build())
         .overNo(
             null != pushDataDto.getCommentary().getOver()
-                ? pushDataDto.getCommentary().getOver().intValue()
+                ? pushDataDto.getCommentary().getOver()
                 : 0)
         .ballNo(pushDataDto.getCommentary().getBall())
         .innings(pushDataDto.getCommentary().getInnings())
@@ -77,7 +78,7 @@ public class ModelDataMapper {
                                 .ballId(item.getBallId())
                                 .matchId(matchId)
                                 .build())
-                        .overNo(item.getOver().intValue())
+                        .overNo(item.getOver())
                         .ballNo(item.getBall())
                         .innings(item.getInnings())
                         .occurredAt(Instant.now())

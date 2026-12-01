@@ -34,7 +34,7 @@ public class PollMatchDataProvider extends MatchDataProvider {
     sequence += 1;
     Instant now = Instant.now();
     String ballId =
-        ProviderDataHelper.generateBallId(cricketMatch.getInnings(), cricketMatch.getCurrentOver());
+        ProviderDataHelper.generateBallId(cricketMatch);
     MatchSnapshotDto matchSnapshotDto = MatchSnapshotDto.from(sequence, 1, cricketMatch, now);
     MatchCommentaryDto matchCommentaryDto =
         MatchCommentaryDto.from(ballId, sequence, 1, cricketMatch, now);
@@ -61,16 +61,20 @@ public class PollMatchDataProvider extends MatchDataProvider {
         // Revision the data
 
         PollDataDto revision = pollDataDto.clone();
-        revision.getSnapshot().setRevision(revision.getSnapshot().getRevision() + 1);
 
         if (RevisionType.SNAPSHOT.equals(revisionType)) {
           // Reducing 1 run from snapshot to correct later in revision
           pollDataDto.getSnapshot().setRuns(pollDataDto.getSnapshot().getRuns() - 1);
+          revision.getSnapshot().setRevision(2);
           revision.setCommentary(null);
         } else {
-          pollDataDto.getCommentary().setText("Revision: " + pollDataDto.getCommentary().getText());
+          pollDataDto
+              .getCommentary()
+              .setText("Revision commentary 123: " + pollDataDto.getCommentary().getText());
           revision.setSnapshot(null);
+          revision.getCommentary().setRevision(2);
         }
+
         triggerRevision = !triggerRevision;
         revisionType = revisionType.toggle();
         revisions.add(revision);
@@ -79,16 +83,18 @@ public class PollMatchDataProvider extends MatchDataProvider {
     }
 
     if (saveToRepo) {
-      providerBMatchDataRepo.updatePollDataDto(pollDataDto);
-      providerBMatchDataRepo.updateSnapshot(matchSnapshotDto);
-      providerBMatchDataRepo.addCommentary(matchCommentaryDto);
+      providerBMatchDataRepo.updatePollDataDto(providerMatchId, pollDataDto);
+      providerBMatchDataRepo.updateSnapshot(providerMatchId, matchSnapshotDto);
+      providerBMatchDataRepo.addCommentary(providerMatchId, matchCommentaryDto);
 
       if (!delay.isEmpty()) {
         delay.forEach(
             delayedMatchData -> {
-              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
-              providerBMatchDataRepo.updateSnapshot(delayedMatchData.getSnapshot());
-              providerBMatchDataRepo.addCommentary(delayedMatchData.getCommentary());
+              providerBMatchDataRepo.updatePollDataDto(providerMatchId, pollDataDto);
+              providerBMatchDataRepo.updateSnapshot(
+                  providerMatchId, delayedMatchData.getSnapshot());
+              providerBMatchDataRepo.addCommentary(
+                  providerMatchId, delayedMatchData.getCommentary());
             });
         delay = new ArrayList<>();
       }
@@ -101,9 +107,11 @@ public class PollMatchDataProvider extends MatchDataProvider {
       if (!revisions.isEmpty()) {
         revisions.forEach(
             revisionMatchData -> {
-              providerBMatchDataRepo.updatePollDataDto(pollDataDto);
-              providerBMatchDataRepo.updateSnapshot(revisionMatchData.getSnapshot());
-              providerBMatchDataRepo.addCommentary(revisionMatchData.getCommentary());
+              providerBMatchDataRepo.updatePollDataDto(providerMatchId, pollDataDto);
+              providerBMatchDataRepo.updateSnapshot(
+                  providerMatchId, revisionMatchData.getSnapshot());
+              providerBMatchDataRepo.addCommentary(
+                  providerMatchId, revisionMatchData.getCommentary());
             });
         revisions = new ArrayList<>();
       }

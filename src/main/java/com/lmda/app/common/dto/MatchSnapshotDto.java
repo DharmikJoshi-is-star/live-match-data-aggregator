@@ -17,7 +17,7 @@ public class MatchSnapshotDto {
   private Integer innings;
   private Integer runs;
   private Integer wickets;
-  private Float overs;
+  private String overs;
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   Instant asOf;
@@ -31,7 +31,7 @@ public class MatchSnapshotDto {
         cricketMatch.getInnings(),
         cricketMatch.getTotalRuns(),
         cricketMatch.getWickets(),
-        cricketMatch.getCurrentOver(),
+        cricketMatch.getCompletedOvers() + "." + cricketMatch.getCurrentBall(),
         asOf);
   }
 }

@@ -4,5 +4,6 @@ public enum MatchStatus {
   SCHEDULED,
   LIVE,
   INNINGS_BREAK,
-  FINISH;
+  COMPLETED,
+  ABANDONED;
 }

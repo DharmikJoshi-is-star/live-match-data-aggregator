@@ -1,5 +1,6 @@
 package com.lmda.app.repository;
 
+import com.lmda.app.constants.Provider;
 import com.lmda.app.model.ProviderMatchMap;
 import com.lmda.app.model.ProviderMatchMapId;
 import java.util.List;
@@ -13,5 +14,5 @@ public interface ProviderMatchMapRepository
 
   List<ProviderMatchMap> findByMatchIdIn(List<Long> matchIds);
 
-  List<ProviderMatchMap> findByMatchId(Long matchId);
+  List<ProviderMatchMap> findAllByMatchIdInAndId_Provider(List<Long> matchIds, String provider);
 }
