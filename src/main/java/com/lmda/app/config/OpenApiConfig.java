@@ -14,6 +14,9 @@ public class OpenApiConfig {
             new Info()
                 .title("Data Aggregator APIs")
                 .version("1.0")
-                .description("API documentation Data Aggregator APIs"));
+                .description(
+                    "Live cricket match aggregator. Client APIs read the stored match, score and"
+                        + " commentary. Provider A pushes to the webhook, provider B is a mock"
+                        + " which our app polls."));
   }
 }
