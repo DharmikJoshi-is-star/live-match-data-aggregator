@@ -24,7 +24,33 @@ public class PushDataDto implements Cloneable {
   @Override
   public PushDataDto clone() {
     try {
-      return (PushDataDto) super.clone();
+
+      PushDataDto copy = (PushDataDto) super.clone();
+      if (snapshot != null) {
+        copy.snapshot =
+            new MatchSnapshotDto(
+                snapshot.getSequence(),
+                snapshot.getRevision(),
+                snapshot.getStatus(),
+                snapshot.getInnings(),
+                snapshot.getRuns(),
+                snapshot.getWickets(),
+                snapshot.getOvers(),
+                snapshot.getAsOf());
+      }
+      if (commentary != null) {
+        copy.commentary =
+            new MatchCommentaryDto(
+                commentary.getBallId(),
+                commentary.getSequence(),
+                commentary.getRevision(),
+                commentary.getInnings(),
+                commentary.getOver(),
+                commentary.getBall(),
+                commentary.getText(),
+                commentary.getOccurredAt());
+      }
+      return copy;
     } catch (CloneNotSupportedException e) {
       throw new AssertionError(e);
     }
@@ -35,6 +61,6 @@ public class PushDataDto implements Cloneable {
   }
 
   public Optional<MatchCommentaryDto> getCommentaryOpt() {
-    return snapshot != null ? Optional.of(this.commentary) : Optional.empty();
+    return commentary != null ? Optional.of(this.commentary) : Optional.empty();
   }
 }

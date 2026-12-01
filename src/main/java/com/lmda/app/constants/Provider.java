@@ -9,7 +9,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum Provider {
   PROVIDER_A("provider-a", true, "PUSH"),
-  PROVIDER_B("provider-b", false, "PULL");
+  PROVIDER_B("provider-b", false, "POLL");
 
   private final String name;
   private final boolean isPrimary;
@@ -35,7 +35,7 @@ public enum Provider {
 
   public static Provider getByName(String providerName) {
     return Arrays.stream(Provider.values())
-        .filter(provider -> provider.name.equalsIgnoreCase(providerName))
+        .filter(provider -> provider.getName().equalsIgnoreCase(providerName))
         .findFirst()
         .orElseThrow(() -> new RuntimeException("Unknow provider name: " + providerName));
   }

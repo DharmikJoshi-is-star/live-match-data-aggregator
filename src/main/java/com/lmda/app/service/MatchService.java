@@ -16,10 +16,10 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
-
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -31,181 +31,51 @@ public class MatchService {
   private ProviderSnapshotRepository providerSnapshotRepository;
   private CommentaryRepository commentaryRepository;
 
-  public List<MatchDataLite> getMatchDataLite() {
-    List<Match> matches = matchRepository.findAllByStatus(MatchStatus.LIVE);
-
-    List<MatchDataLite> matchDataLites = new ArrayList<>();
-
-    for (Match match : matches) {
-      Optional<ProviderSnapshot> providerSnapshotOpt =
-          providerSnapshotRepository.findById(
-              SnapshotId.builder()
-                  .provider(match.getPrimaryProvider())
-                  .matchId(match.getId())
-                  .build());
-
-      if (providerSnapshotOpt.isEmpty()) {
-        continue;
-      }
-
-      ProviderSnapshot providerSnapshot = providerSnapshotOpt.get();
-      matchDataLites.add(
-          MatchDataLite.builder()
-              .id(match.getId())
-              .name(match.getName())
-              .source(match.getPrimaryProvider())
-              .status(match.getStatus().name())
-              .scoreDataLite(
-                  ScoreDataLite.builder()
-                      .runs(providerSnapshot.getRuns())
-                      .overs(providerSnapshot.getOvers())
-                      .innings(providerSnapshot.getInnings())
-                      .wickets(providerSnapshot.getWickets())
-                      .build())
-              .build());
-    }
-    return matchDataLites;
+  public List<MatchDataLite> getMatchDataLite(Provider provider) {
+    List<Match> matches = matchRepository.findAll();
+    return matches.stream()
+        .map(match -> MatchDataLite.from(match, getSnapshot(match, provider)).build())
+        .collect(Collectors.toList());
   }
 
-  public MatchData getMatchData(Long matchId) {
-
-    Optional<Match> matchOpt = matchRepository.findById(matchId);
-    if (matchOpt.isEmpty()) {
-      throw new RuntimeException(String.format("No Match found by %s id", matchId));
-    }
-
-    List<ProviderMatchMap> providerMatchMaps = providerMatchMapRepository.findByMatchId(matchId);
-    Map<String, String> providerIdMap = new HashMap<>();
-    if (null != providerMatchMaps) {
-      for (ProviderMatchMap providerMap : providerMatchMaps) {
-        providerIdMap.put(
-            providerMap.getId().getProvider(), providerMap.getId().getProviderMatchId());
-      }
-    }
-
-    MatchData.MatchDataBuilder matchData =
-        MatchData.builder()
-            .id(matchOpt.get().getId())
-            .name(matchOpt.get().getName())
-            .source(matchOpt.get().getPrimaryProvider())
-            .status(matchOpt.get().getStatus().name());
-
-    Optional<ProviderSnapshot> providerSnapshotOpt =
-        providerSnapshotRepository.findById(
-            SnapshotId.builder()
-                .provider(matchOpt.get().getPrimaryProvider())
-                .matchId(matchOpt.get().getId())
-                .build());
-
-    providerSnapshotOpt.ifPresent(
-        providerSnapshot ->
-            matchData.scoreDataLite(
-                ScoreDataLite.builder()
-                    .runs(providerSnapshot.getRuns())
-                    .overs(providerSnapshot.getOvers())
-                    .innings(providerSnapshot.getInnings())
-                    .wickets(providerSnapshot.getWickets())
-                    .build()));
-
-    matchData.providers(providerIdMap);
-
-    return matchData.build();
+  public MatchData getMatchData(Long matchId, Provider provider) {
+    Match match = getMatchByIdOrElseThrowException(matchId);
+    ProviderSnapshot providerSnapshot = getSnapshot(match, provider);
+    return MatchData.from(match, providerSnapshot).build();
   }
 
-  public ScoreData getScoreData(Long matchId) {
-
-    Optional<Match> matchOpt = matchRepository.findById(matchId);
-    if (matchOpt.isEmpty()) {
-      throw new RuntimeException(String.format("No Match found by %s id", matchId));
-    }
-
-    List<ProviderMatchMap> providerMatchMaps = providerMatchMapRepository.findByMatchId(matchId);
-    Map<String, String> providerIdMap = new HashMap<>();
-    if (null != providerMatchMaps) {
-      for (ProviderMatchMap providerMap : providerMatchMaps) {
-        providerIdMap.put(
-            providerMap.getId().getProvider(), providerMap.getId().getProviderMatchId());
-      }
-    }
-
-    ScoreData.ScoreDataBuilder scoreDataBuilder = ScoreData.builder().matchId(matchId);
-
-    Optional<ProviderSnapshot> providerSnapshotOpt =
-        providerSnapshotRepository.findById(
-            SnapshotId.builder()
-                .provider(matchOpt.get().getPrimaryProvider())
-                .matchId(matchId)
-                .build());
-
-    providerSnapshotOpt.ifPresent(
-        providerSnapshot ->
-            scoreDataBuilder
-                .status(matchOpt.get().getStatus().name())
-                .innings(providerSnapshot.getInnings())
-                .runs(providerSnapshot.getRuns())
-                .overs(providerSnapshot.getOvers())
-                .innings(providerSnapshot.getInnings())
-                .wickets(providerSnapshot.getWickets())
-                .source("")
-                .updatedAt(providerSnapshot.getReceivedAt()));
-
-    //    Optional<ProviderSnapshot> providerSnapshotOpt =
-    //        providerSnapshotRepository.findById(
-    //            SnapshotId.builder()
-    //                .provider(matchOpt.get().getPrimaryProvider())
-    //                .matchId(matchOpt.get().getId())
-    //                .build());
-
-    return scoreDataBuilder.build();
+  public ScoreData getScoreData(Long matchId, Provider provider) {
+    Match match = getMatchByIdOrElseThrowException(matchId);
+    ProviderSnapshot providerSnapshot = getSnapshot(match, provider);
+    return ScoreData.fromProviderSnapshot(matchId, providerSnapshot).build();
   }
 
-  public @Nullable CommentaryDetails getMatchCommentary(Long matchId) {
-
-    Optional<Match> matchOpt = matchRepository.findById(matchId);
-    if (matchOpt.isEmpty()) {
-      throw new RuntimeException(String.format("No Match found by %s id", matchId));
-    }
-
-    List<ProviderMatchMap> providerMatchMaps = providerMatchMapRepository.findByMatchId(matchId);
-    Map<String, String> providerIdMap = new HashMap<>();
-    if (null != providerMatchMaps) {
-      for (ProviderMatchMap providerMap : providerMatchMaps) {
-        providerIdMap.put(
-            providerMap.getId().getProvider(), providerMap.getId().getProviderMatchId());
-      }
-    }
+  public CommentaryDetails getMatchCommentary(
+      Long matchId, Integer limit, Sort.Direction direction, Provider provider) {
+    Match match = getMatchByIdOrElseThrowException(matchId);
+    List<Commentary> commentaries;
 
     CommentaryDetails.CommentaryDetailsBuilder commentaryDetailsBuilder =
-        CommentaryDetails.builder().matchId(matchId).source("");
+        CommentaryDetails.builder().matchId(matchId);
 
-    List<Commentary> commentaries =
-        commentaryRepository.findAllById_MatchIdAndId_ProviderOrderBySequenceDesc(
-            matchOpt.get().getId(), matchOpt.get().getPrimaryProvider());
+    if (provider == null) {
+      String providerName =
+          Provider.getPrimaryProvider().orElse(Provider.getSecondaryProvider()).getName();
+      commentaries =
+          commentaryRepository.getCommentaries(
+              matchId, providerName, limit, null != direction ? direction.name() : "ASC");
+      commentaryDetailsBuilder.source(providerName);
+    } else {
+      commentaries =
+          commentaryRepository.getCommentaries(
+              matchId, provider.getName(), limit, null != direction ? direction.name() : "ASC");
+      commentaryDetailsBuilder.source(provider.getName());
+    }
 
     if (!commentaries.isEmpty()) {
-
       commentaryDetailsBuilder.items(
-          commentaries.stream()
-              .map(
-                  commentary ->
-                      CommentaryDetails.CommentaryItem.builder()
-                          .ballId(commentary.getId().getBallId())
-                          .ball(commentary.getBallNo())
-                          .over(commentary.getOverNo())
-                          .innings(commentary.getInnings())
-                          .text(commentary.getText())
-                          .occurredAt(commentary.getOccurredAt())
-                          .revision(commentary.getRevision())
-                          .sequence(commentary.getSequence())
-                          .build())
-              .toList());
+          commentaries.stream().map(CommentaryDetails.CommentaryItem::fromCommentary).toList());
     }
-    //    Optional<ProviderSnapshot> providerSnapshotOpt =
-    //        providerSnapshotRepository.findById(
-    //            SnapshotId.builder()
-    //                .provider(matchOpt.get().getPrimaryProvider())
-    //                .matchId(matchOpt.get().getId())
-    //                .build());
 
     return commentaryDetailsBuilder.build();
   }
@@ -216,6 +86,10 @@ public class MatchService {
 
   public List<ProviderMatchMap> findAllByMatchId(List<Long> matchIds) {
     return providerMatchMapRepository.findByMatchIdIn(matchIds);
+  }
+
+  public List<ProviderMatchMap> findAllByMatchIdAndId_Provider(List<Long> matchIds, Provider provider){
+      return providerMatchMapRepository.findAllByMatchIdInAndId_Provider(matchIds, provider.getName());
   }
 
   public void save(Match match) {
@@ -258,14 +132,14 @@ public class MatchService {
   private Optional<ProviderMatchMap> getProviderMatchMap(
       @NotBlank Provider provider, @NotBlank String providerMatchId) {
     return providerMatchMapRepository.findById(
-        new ProviderMatchMapId(provider.name(), providerMatchId));
+        new ProviderMatchMapId(provider.getName(), providerMatchId));
   }
 
   private ProviderMatchMap mapDataProviderToMatch(
       @NotNull Match match, @NotBlank Provider provider, @NotBlank String providerMatchId) {
     return providerMatchMapRepository.save(
         new ProviderMatchMap(
-            new ProviderMatchMapId(provider.name(), providerMatchId), match.getId()));
+            new ProviderMatchMapId(provider.getName(), providerMatchId), match.getId()));
   }
 
   public Match getMatchById(Long matchId) {
@@ -281,7 +155,7 @@ public class MatchService {
     String matchName = generateMatchName(team1, team2);
     return matchRepository
         .findByNameAndStatus(matchName, MatchStatus.LIVE)
-        .orElse(createMatch(team1, team2));
+        .orElseGet(() -> createMatch(team1, team2));
   }
 
   private Match createMatch(String team1, String team2) {
@@ -298,5 +172,27 @@ public class MatchService {
     return team1 + " Vs " + team2 + " " + Instant.now().atZone(ZoneId.systemDefault()).getYear();
   }
 
-  public void updateMatchStatusToFinishIfNotAlreadyDone() {}
+  private ProviderSnapshot getSnapshot(Match match, Provider provider) {
+    return null == provider
+        ? getPrimarySnapshot(match).orElse(getSecondarySnapshot(match).orElse(null))
+        : getSnapshotByProvider(match, provider).orElse(null);
+  }
+
+  private Optional<ProviderSnapshot> getPrimarySnapshot(Match match) {
+    return getSnapshotByProvider(match, Provider.getByName(match.getPrimaryProvider()));
+  }
+
+  private Optional<ProviderSnapshot> getSecondarySnapshot(Match match) {
+    return getSnapshotByProvider(match, Provider.getSecondaryProvider());
+  }
+
+  private Optional<ProviderSnapshot> getSnapshotByProvider(Match match, Provider provider) {
+    return providerSnapshotRepository.findById(new SnapshotId(match.getId(), provider.getName()));
+  }
+
+  private Match getMatchByIdOrElseThrowException(Long matchId) {
+    return matchRepository
+        .findById(matchId)
+        .orElseThrow(() -> new RuntimeException(String.format("No Match found by %s id", matchId)));
+  }
 }

@@ -83,7 +83,7 @@ public class ProviderDataIngestionService {
   private void insertOrUpdateSnapshot(ProviderSnapshot providerSnapshot) {
     int isUpdated = providerSnapshotRepository.updateIfNewValue(providerSnapshot);
     log.info(
-        "{} the snapshot received by poll provider {}",
+        "{} the snapshot received by provider {}",
         isUpdated == 1 ? "Updating" : "Inserting",
         OM.writeValueAsString(providerSnapshot));
   }
@@ -91,8 +91,7 @@ public class ProviderDataIngestionService {
   private void insertOrUpdateCommentaries(List<Commentary> commentaries) {
     int insertedOrUpdatedCommentaries = commentaryDAO.updateBulkOrInsertIfNewValue(commentaries);
     log.info(
-        "Modifying {} commentaries in the DB received by poll provider.",
-        insertedOrUpdatedCommentaries);
+        "Modifying {} commentaries in the DB received by provider.", insertedOrUpdatedCommentaries);
   }
 
   public void updateMatchStatusToProviderMatchStatus(

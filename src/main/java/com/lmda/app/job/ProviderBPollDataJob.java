@@ -1,6 +1,7 @@
 package com.lmda.app.job;
 
 import com.lmda.app.common.dto.PollDataDto;
+import com.lmda.app.constants.Provider;
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
 import com.lmda.app.model.Match;
 import com.lmda.app.model.ProviderMatchMap;
@@ -23,7 +24,7 @@ public class ProviderBPollDataJob {
   private ProviderBAPIIntegration providerBAPIIntegration;
   private MatchService matchService;
 
-  @Scheduled(fixedDelay = 30000)
+  @Scheduled(fixedDelay = 10000)
   public void runEverySecond() {
     log.info("Provider B Polling data at : {}", Instant.now());
     List<Match> liveMatches = matchService.getMatchByStatus(MatchStatus.LIVE);
@@ -32,21 +33,25 @@ public class ProviderBPollDataJob {
       return;
     }
     List<ProviderMatchMap> providerMappings =
-        matchService.findAllByMatchId(liveMatches.stream().map(Match::getId).toList());
-    providerMappings.parallelStream()
-        .forEach(
-            providerMatchMap -> pollProviderBData(providerMatchMap.getId().getProviderMatchId()));
+        matchService.findAllByMatchIdAndId_Provider(
+            liveMatches.stream().map(Match::getId).toList(), Provider.PROVIDER_B);
+
+    List<String> providerMatchIds =
+        providerMappings.stream()
+            .map(providerMatchMap -> providerMatchMap.getId().getProviderMatchId())
+            .toList();
+
+    if (providerMatchIds.isEmpty()) {
+      providerMatchIds = providerBAPIIntegration.getProviderMatchIds();
+    }
+
+    providerMatchIds.parallelStream().forEach(this::pollProviderBData);
   }
 
   private void pollProviderBData(String providerMatchId) {
     PollDataDto snapshotPollData = providerBAPIIntegration.getSnapshot(providerMatchId);
 
-    // TODO cache the last commentary timestamp and only poll for new commentary items after that
-    // timestamp
-    Instant lastCommentaryAt = Instant.now();
-
-    PollDataDto commentaryPollData =
-        providerBAPIIntegration.getCommentaryItems(providerMatchId, lastCommentaryAt);
+    PollDataDto commentaryPollData = providerBAPIIntegration.getCommentaryItems(providerMatchId);
 
     if (snapshotPollData != null) {
       providerDataIngestionService.ingestFromPollProvider(snapshotPollData);

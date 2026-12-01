@@ -1,6 +1,5 @@
 package com.lmda.app.util;
 
-import com.lmda.app.common.dto.MatchCommentaryDto;
 import com.lmda.app.common.dto.PollDataDto;
 import com.lmda.app.common.dto.PushDataDto;
 import com.lmda.app.model.Commentary;
@@ -25,6 +24,7 @@ public class ModelDataMapper {
         .providerTimestamp(pushDataDto.getSnapshot().getAsOf())
         .revision(pushDataDto.getSnapshot().getRevision())
         .sequence(pushDataDto.getSnapshot().getSequence())
+        .source(pushDataDto.getProvider())
         .build();
   }
 
@@ -40,6 +40,7 @@ public class ModelDataMapper {
         .providerTimestamp(pollDataDto.getSnapshot().getAsOf())
         .revision(pollDataDto.getSnapshot().getRevision())
         .sequence(pollDataDto.getSnapshot().getSequence())
+        .source(pollDataDto.getProvider())
         .build();
   }
 

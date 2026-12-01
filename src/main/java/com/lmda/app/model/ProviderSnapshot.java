@@ -32,4 +32,6 @@ public class ProviderSnapshot {
 
   @Column(name = "provider_timestamp")
   private Instant providerTimestamp;
+
+  private String source;
 }

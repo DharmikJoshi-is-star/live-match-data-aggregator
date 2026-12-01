@@ -14,7 +14,5 @@ public interface ProviderMatchMapRepository
 
   List<ProviderMatchMap> findByMatchIdIn(List<Long> matchIds);
 
-  List<ProviderMatchMap> findByMatchId(Long matchId);
-
-  Optional<ProviderMatchMap> findAllByMatchIdAndId_Provider(Long matchId, Provider provider);
+  List<ProviderMatchMap> findAllByMatchIdInAndId_Provider(List<Long> matchIds, String provider);
 }

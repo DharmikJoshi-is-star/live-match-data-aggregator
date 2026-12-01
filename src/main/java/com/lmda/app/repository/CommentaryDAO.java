@@ -23,7 +23,7 @@ public class CommentaryDAO {
                (match_id, provider, ball_id, sequence, revision, innings, over_no, ball_no, text,
                 occurred_at, provider_timestamp)
              VALUES (:matchId, :provider, :ballId, :sequence, :revision, :innings, :overNo, :ballNo, :text,
-                     occurredAt, :providerTimestamp)
+                     :occurredAt, :providerTimestamp)
              ON CONFLICT (match_id, provider, ball_id) DO UPDATE SET
                sequence = EXCLUDED.sequence, revision = EXCLUDED.revision, innings = EXCLUDED.innings,
                over_no = EXCLUDED.over_no, ball_no = EXCLUDED.ball_no, text = EXCLUDED.text,

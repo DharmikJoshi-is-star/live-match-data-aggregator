@@ -1,12 +1,11 @@
 package com.lmda.app.mock.cricketmatch;
 
 import com.lmda.app.mock.cricketmatch.constant.MatchStatus;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import lombok.AllArgsConstructor;
-import org.antlr.v4.runtime.misc.Pair;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -40,47 +39,45 @@ public class LiveCricketMatchBroadcast implements ApplicationRunner {
 
   @Override
   public void run(ApplicationArguments args) throws Exception {
-    Pair<String, String> match_TeamAVsTeamB = getTeamAVsTeamB();
 
-    int id = new Random().hashCode();
-    int count = 3;
+    List<CricketMatch> cricketMatches =
+        List.of(
+            new CricketMatch("match-" + new Random().hashCode() + "-" + 1, "IND", "PAK", maxOvers),
+            new CricketMatch("match-" + new Random().hashCode() + "-" + 2, "AUS", "ENG", maxOvers),
+            new CricketMatch("match-" + new Random().hashCode() + "-" + 3, "NZ", "SA", maxOvers),
+            new CricketMatch("match-" + new Random().hashCode() + "-" + 4, "WI", "SL", maxOvers));
 
-    while (count-- > 0) {
-      id += 1;
-      CricketMatch cricketMatch =
-          new CricketMatch(
-              "match-" + new Random().hashCode() + "-" + count,
-              match_TeamAVsTeamB.a,
-              match_TeamAVsTeamB.b,
-              maxOvers);
-
-      // Match Scheduled
-      cricketMatch.scheduled();
-      publishLiveCricketMatchUpdates(cricketMatch);
-
-      // Match Started
-      cricketMatch.start();
-      publishLiveCricketMatchUpdates(cricketMatch);
-
-      while (!MatchStatus.FINISH.equals(cricketMatch.getStatus())) {
-        cricketMatch.nextBall();
-        cricketMatch.newCommentary();
-        publishLiveCricketMatchUpdates(cricketMatch);
-        if (cricketMatch.isInningsFinished()) {
-          publishLiveCricketMatchUpdates(cricketMatch);
-        }
-        Thread.sleep(ballDelay);
-      }
-    }
+    ExecutorService pool = Executors.newFixedThreadPool(cricketMatches.size());
+    cricketMatches.forEach(
+        m ->
+            pool.submit(
+                () -> {
+                  try {
+                    playMatch(m);
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                  }
+                }));
+    pool.shutdown();
   }
 
-  private Pair<String, String> getTeamAVsTeamB() {
-    List<String> teams = Arrays.asList("IND", "AUS", "ENG", "NZ", "PAK", "SL", "SA", "WI");
-    String team1 = teams.get((int) (Math.random() * 8));
-    String team2;
-    do {
-      team2 = teams.get((int) (Math.random() * 8));
-    } while (team1.equalsIgnoreCase(team2));
-    return new Pair<>(team1, team2);
+  public void playMatch(CricketMatch cricketMatch) throws InterruptedException {
+    // Match Scheduled
+    cricketMatch.scheduled();
+    publishLiveCricketMatchUpdates(cricketMatch);
+
+    // Match Started
+    cricketMatch.start();
+    publishLiveCricketMatchUpdates(cricketMatch);
+
+    while (!MatchStatus.FINISH.equals(cricketMatch.getStatus())) {
+      cricketMatch.nextBall();
+      cricketMatch.newCommentary();
+      publishLiveCricketMatchUpdates(cricketMatch);
+      if (cricketMatch.isInningsFinished()) {
+        publishLiveCricketMatchUpdates(cricketMatch);
+      }
+      Thread.sleep(ballDelay);
+    }
   }
 }

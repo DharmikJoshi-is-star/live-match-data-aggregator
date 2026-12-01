@@ -15,15 +15,15 @@ public interface ProviderSnapshotRepository extends JpaRepository<ProviderSnapsh
           """
       INSERT INTO provider_snapshot
         (match_id, provider, sequence, revision, status, innings, runs, wickets, overs,
-         provider_timestamp, received_at)
+         provider_timestamp, received_at, source)
       VALUES (:#{#s.id.matchId}, :#{#s.id.provider}, :#{#s.sequence}, :#{#s.revision},
               :#{#s.status}, :#{#s.innings}, :#{#s.runs}, :#{#s.wickets}, :#{#s.overs},
-              :#{#s.providerTimestamp}, :#{#s.receivedAt})
+              :#{#s.providerTimestamp}, :#{#s.receivedAt}, :#{#s.source})
       ON CONFLICT (match_id, provider) DO UPDATE SET
         sequence = EXCLUDED.sequence, revision = EXCLUDED.revision, status = EXCLUDED.status,
         innings = EXCLUDED.innings, runs = EXCLUDED.runs, wickets = EXCLUDED.wickets,
         overs = EXCLUDED.overs, provider_timestamp = EXCLUDED.provider_timestamp,
-        received_at = EXCLUDED.received_at
+        received_at = EXCLUDED.received_at, source = EXCLUDED.source
       WHERE (EXCLUDED.sequence, EXCLUDED.revision)
           > (provider_snapshot.sequence, provider_snapshot.revision)
       """,
